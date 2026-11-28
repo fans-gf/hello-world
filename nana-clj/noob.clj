@@ -96,16 +96,15 @@
                               :messages messages}})))
 
 (defn input-save-stop [prompt-str & messages]
-  (print prompt-str)
-  (flush)
-  (if-let [line (read-line)]
-    line
-    (do (if messages
-          (do (save! messages)
-              (when (:save-stop options)
-                (System/exit 1)))
-          (println "[ No new messages to save. ]"))
-        (input-save-stop prompt-str))))
+  (loop [saved? false]
+    (print prompt-str)
+    (flush)
+    (if-let [line (read-line)]
+      line
+      (do (if saved?
+            (println "[ No new messages to save. ]")
+            (save! messages))
+          (recur true)))))
 
 (defn run-bash-cmd [{:keys [cmd]}]
   (let [confirm-tool-call? (:confirm-tool-call options)]
