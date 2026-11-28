@@ -93,7 +93,7 @@
                               :tools [run-bash-cmd-tool]
                               :messages messages}})))
 
-(defn input-save [prompt-str & messages]
+(defn input-save [prompt-str messages]
   (loop [saved? false]
     (print prompt-str)
     (flush)
