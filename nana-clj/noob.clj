@@ -7,8 +7,7 @@
 ;;;   -e, --api-key-env API_KEY_ENV                 [ required ]
 ;;;   -m, --model MODEL                             [ required ]
 ;;;   -r, --reasoning-effort REASONING_EFFORT  max
-;;;   -C, --confirm-tool-call                       [ Press Enter to confirm. ]
-;;;   -S, --save-stop                               [ Press ctrl-d to save and stop. ]
+;;;   -C, --confim-tool-call                        [ Press Enter to confirm. ]
 ;;;   -h, --help
 ;;;
 ;;; [ Press ctrl-d to save. ]
@@ -24,7 +23,7 @@
             [clojure.tools.cli :as cli]))
 (def -name- "noob")
 
-(declare chat cli-options input-save-stop messages! options parse-options!
+(declare chat cli-options input-save messages! options parse-options!
          run-agent run-bash-cmd run-bash-cmd-tool run-tool-call save! system-prompt)
 
 (def cli-options
@@ -33,7 +32,6 @@
    ["-m" "--model MODEL" "[ required ]" :missing "Missing: --model"]
    ["-r" "--reasoning-effort REASONING_EFFORT" :default "max"]
    ["-C" "--confirm-tool-call" "[ Press Enter to confirm. ]"]
-   ["-S" "--save-stop" "[ Press ctrl-d to save and stop. ]"]
    ["-h" "--help"]])
 
 (defn parse-options! [args]
@@ -95,7 +93,7 @@
                               :tools [run-bash-cmd-tool]
                               :messages messages}})))
 
-(defn input-save-stop [prompt-str & messages]
+(defn input-save [prompt-str & messages]
   (loop [saved? false]
     (print prompt-str)
     (flush)
@@ -111,7 +109,7 @@
     (when confirm-tool-call?
       (println "<<<")
       (println cmd)
-      (input-save-stop ">>> [ Enter ] " messages!))
+      (input-save ">>> [ Enter ] " messages!))
     (let [{:keys [exit out err]} (sh/sh "bash" "-lc" cmd)
           result (if (zero? exit)
                    (str out err)
@@ -130,7 +128,7 @@
              (json/parse-string arguments true))})
 
 (defn run-agent [messages]
-  (loop [messages+user (let [user-prompt (input-save-stop "> " messages)
+  (loop [messages+user (let [user-prompt (input-save "> " messages)
                              user-message {:role "user"
                                            :content user-prompt}]
                          (conj messages user-message))]
