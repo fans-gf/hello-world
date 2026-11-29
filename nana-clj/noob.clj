@@ -23,7 +23,8 @@
             [clojure.tools.cli :as cli]))
 (def -name- "noob")
 
-(declare chat cli-options input-save messages! options parse-options!
+(declare chat cli-options input-save options parse-options!
+         ps-input ps-assistant ps-tool-call ps-confirm-tool-call
          run-agent run-bash-cmd run-bash-cmd-tool run-tool-call save! system-prompt)
 
 (def cli-options
@@ -32,6 +33,7 @@
    ["-m" "--model MODEL" "[ required ]" :missing "Missing: --model"]
    ["-r" "--reasoning-effort REASONING_EFFORT" :default "max"]
    ["-C" "--confirm-tool-call" "[ Press Enter to confirm. ]"]
+   ["-s" "--prompt-strings USER,ASSISTANT,TOOL_CALL,CONFIRM_TOOL_CALL" :default "> ,<,<<<,>>> [ Enter ] "]
    ["-h" "--help"]])
 
 (defn parse-options! [args]
@@ -48,6 +50,13 @@
         (println)
         (println usage)
         (System/exit 2)))
+    (let [{:keys [prompt-strings]} options
+          [ps-user ps-assistant ps-tool-call ps-confirm-tool-call]
+          (str/split prompt-strings  #",")]
+      (def ps-user ps-user)
+      (def ps-assistant ps-assistant)
+      (def ps-tool-call ps-tool-call)
+      (def ps-confirm-tool-call ps-confirm-tool-call))
     (def options options)))
 
 (defn save! [messages]
@@ -77,6 +86,14 @@
                            :properties {:cmd {:type "string"}}
                            :required ["cmd"]}}})
 
+(defn run-bash-cmd [{:keys [cmd]} {:keys [before! after!]}]
+  (before! cmd)
+  (let [{:keys [exit out err]} (sh/sh "bash" "-lc" cmd)
+        result (if (zero? exit)
+                 (str out err)
+                 (str "exit_code=" exit "\n" out err))]
+    (doto result after!)))
+
 (defn chat [messages]
   (let [{:keys [base-url api-key-env model reasoning-effort]} options
         url (str "https://" base-url "/v1/chat/completions")
@@ -93,9 +110,9 @@
                               :tools [run-bash-cmd-tool]
                               :messages messages}})))
 
-(defn input-save [prompt-str messages]
+(defn input-save [prompt-string messages]
   (loop [saved? false]
-    (print prompt-str)
+    (print prompt-string)
     (flush)
     (if-let [line (read-line)]
       line
@@ -104,31 +121,26 @@
             (save! messages))
           (recur true)))))
 
-(defn run-bash-cmd [{:keys [cmd]}]
-  (let [confirm-tool-call? (:confirm-tool-call options)]
-    (when confirm-tool-call?
-      (println "<<<")
-      (println cmd)
-      (input-save ">>> [ Enter ] " messages!))
-    (let [{:keys [exit out err]} (sh/sh "bash" "-lc" cmd)
-          result (if (zero? exit)
-                   (str out err)
-                   (str "exit_code=" exit "\n" out err))]
-      (when confirm-tool-call?
-        (println result))
-      result)))
-
 (defn run-tool-call [{:keys [id]
                       {:keys [name arguments]} :function}
-                     messages!]
-  (def messages! messages!)
-  {:role "tool"
-   :tool_call_id id
-   :content ((requiring-resolve (symbol -name- name))
-             (json/parse-string arguments true))})
+                     messages]
+  (let [function (requiring-resolve (symbol -name- name))
+        arguments-map (json/parse-string arguments true)
+        confirm-tool-call? (:confirm-tool-call options)
+        hook {:before! (fn [cmd]
+                         (when confirm-tool-call?
+                           (println ps-tool-call)
+                           (println cmd)
+                           (input-save ps-confirm-tool-call messages)))
+              :after! (fn [result]
+                        (when confirm-tool-call?
+                          (println result)))}]
+    {:role "tool"
+     :tool_call_id id
+     :content (function arguments-map hook)}))
 
 (defn run-agent [messages]
-  (loop [messages+user (let [user-prompt (input-save "> " messages)
+  (loop [messages+user (let [user-prompt (input-save ps-user messages)
                              user-message {:role "user"
                                            :content user-prompt}]
                          (conj messages user-message))]
@@ -136,7 +148,7 @@
           messages+user+assistant (conj messages+user assistant-message)
           {:keys [tool_calls content]} assistant-message]
       (if-let [no-tool-calls? (-> tool_calls seq not)]
-        (do (println "< ")
+        (do (println ps-assistant)
             (println content)
             messages+user+assistant)
         (let [n (count tool_calls)
