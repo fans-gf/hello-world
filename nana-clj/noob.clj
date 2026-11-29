@@ -9,7 +9,7 @@
 ;;;   -r, --reasoning-effort REASONING_EFFORT  max
 ;;;   -U, --show-usage
 ;;;   -C, --confirm-tool-call                         [ Press Enter to confirm. ]
-;;;   -s, --prompt-symbol PROMPT__SYMBOL       ascii  [ ascii | icon | emoji ]
+;;;   -s, --prompt-symbol PROMPT_SYMBOL        ascii  [ ascii | icon | emoji ]
 ;;;   -h, --help
 ;;; 
 ;;;
@@ -39,7 +39,7 @@
    ["-r" "--reasoning-effort REASONING_EFFORT" :default "max"]
    ["-U" "--show-usage"]
    ["-C" "--confirm-tool-call" "[ Press Enter to confirm. ]"]
-   ["-s" "--prompt-symbol PROMPT__SYMBOL" "[ ascii | icon | emoji ]" :default "ascii"]
+   ["-s" "--prompt-symbol PROMPT_SYMBOL" "[ ascii | icon | emoji ]" :default "ascii"]
    ["-h" "--help"]])
 
 (def prompt-strings
