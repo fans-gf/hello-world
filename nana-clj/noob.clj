@@ -3,12 +3,13 @@
 ;;; Usage: clj -M -m noob [options]
 ;;; 
 ;;; Options:
-;;;   -b, --base-url BASE_URL                                                                   [ required ]
-;;;   -e, --api-key-env API_KEY_ENV                                                             [ required ]
-;;;   -m, --model MODEL                                                                         [ required ]
-;;;   -r, --reasoning-effort REASONING_EFFORT                          max
-;;;   -C, --confim-tool-call                                                                    [ Press Enter to confirm. ]
-;;;   -s, --prompt-strings USER,ASSISTANT,TOOL_CALL,CONFIRM_TOOL_CALL  > ,<,<<<,>>> [ Enter ]
+;;;   -b, --base-url BASE_URL                                                                            [ required ]
+;;;   -e, --api-key-env API_KEY_ENV                                                                      [ required ]
+;;;   -m, --model MODEL                                                                                  [ required ]
+;;;   -r, --reasoning-effort REASONING_EFFORT                                max
+;;;   -u, --enable-usage
+;;;   -C, --confirm-tool-call                                                                            [ Press Enter to confirm. ]
+;;;   -s, --prompt-strings USER,ASSISTANT,TOOL_CALL,CONFIRM_TOOL_CALL,USAGE  > ,<,<<<,>>> [ Enter ] ,<<
 ;;;   -h, --help
 ;;;
 ;;; [ Press ctrl-d to save. ]
@@ -24,17 +25,17 @@
             [clojure.tools.cli :as cli]))
 (def -name- "noob")
 
-(declare chat cli-options input-save options parse-options!
-         ps-user ps-assistant ps-tool-call ps-confirm-tool-call
-         run-agent run-bash-cmd run-bash-cmd-tool run-tool-call save! system-prompt)
+(declare chat cli-options input-save options parse-options! ps-assistant ps-confirm-tool-call ps-tool-call ps-usage ps-user
+         run-agent run-bash-cmd run-bash-cmd-tool run-tool-call save! session! system-prompt show!)
 
 (def cli-options
   [["-b" "--base-url BASE_URL" "[ required ]" :missing "Missing: --base-url"]
    ["-e" "--api-key-env API_KEY_ENV" "[ required ]" :missing "Missing: --api-key-env"]
    ["-m" "--model MODEL" "[ required ]" :missing "Missing: --model"]
    ["-r" "--reasoning-effort REASONING_EFFORT" :default "max"]
+   ["-u" "--enable-usage"]
    ["-C" "--confirm-tool-call" "[ Press Enter to confirm. ]"]
-   ["-s" "--prompt-strings USER,ASSISTANT,TOOL_CALL,CONFIRM_TOOL_CALL" :default "> ,<,<<<,>>> [ Enter ] "]
+   ["-s" "--prompt-strings USER,ASSISTANT,TOOL_CALL,CONFIRM_TOOL_CALL,USAGE" :default "> ,<,<<<,>>> [ Enter ] ,<<"]
    ["-h" "--help"]])
 
 (defn parse-options! [args]
@@ -52,12 +53,13 @@
         (println usage)
         (System/exit 2)))
     (let [{:keys [prompt-strings]} options
-          [ps-user ps-assistant ps-tool-call ps-confirm-tool-call]
+          [ps-user ps-assistant ps-tool-call ps-confirm-tool-call ps-usage]
           (str/split prompt-strings  #",")]
       (def ps-user ps-user)
       (def ps-assistant ps-assistant)
       (def ps-tool-call ps-tool-call)
-      (def ps-confirm-tool-call ps-confirm-tool-call))
+      (def ps-confirm-tool-call ps-confirm-tool-call)
+      (def ps-usage ps-usage))
     (def options options)))
 
 (defn save! [messages]
@@ -69,6 +71,24 @@
     (spit file-name messages-str)
     (println)
     (println "[" file-name "saved. ]")))
+
+(def session! (zipmap [:turns :caches :misses :reasonings :finals] (repeat 0)))
+(defn show! [{:keys [prompt_tokens completion_tokens total_tokens]
+              {cached :cached_tokens} :prompt_tokens_details
+              {reasoning :reasoning_tokens} :completion_tokens_details}]
+  (let [missed (- prompt_tokens cached)
+        final (- completion_tokens reasoning)]
+    (def session! (merge-with + session!
+                              {:turns 1 :caches cached :misses missed :reasonings reasoning :finals final}))
+    (let [{:keys [turns caches misses reasonings finals]} session!
+          total (+ caches misses reasonings finals)]
+      (println ps-usage)
+      (printf "No. %,-12d%16s%16s%16s%16s%16s\n"
+              turns "cached" "missed" "reasoning" "final" "total")
+      (printf "%-16s%,16d%,16d%,16d%,16d%15.2f%%\n"
+              "turn" cached missed reasoning final (/ (* 100.0 caches) total))
+      (printf "%-16s%,16d%,16d%,16d%,16d%,16d\n"
+              "session" caches misses reasonings finals total))))
 
 (def system-prompt
   (str/join "\n"
@@ -127,7 +147,7 @@
                      messages]
   (let [function (requiring-resolve (symbol -name- name))
         arguments-map (json/parse-string arguments true)
-        confirm-tool-call? (:confirm-tool-call options)
+        {confirm-tool-call? :confirm-tool-call} options
         hook {:before! (fn [cmd]
                          (when confirm-tool-call?
                            (println ps-tool-call)
@@ -144,9 +164,12 @@
                              user-message {:role "user"
                                            :content user-prompt}]
                          (conj messages user-message))]
-    (let [assistant-message (-> messages+user chat :body :choices first :message)
-          messages+user+assistant (conj messages+user assistant-message)
-          {:keys [tool_calls content]} assistant-message]
+    (let [{:keys [usage]
+           [{assistant-message :message}] :choices} (-> messages+user chat :body)
+          {:keys [tool_calls content]} assistant-message
+          messages+user+assistant (conj messages+user assistant-message)]
+      (when (:enable-usage options)
+        (show! usage))
       (if-let [no-tool-calls? (-> tool_calls seq not)]
         (do (println ps-assistant)
             (println content)
