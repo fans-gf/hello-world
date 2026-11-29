@@ -7,7 +7,7 @@
 ;;;   -e, --api-key-env API_KEY_ENV                                                                      [ required ]
 ;;;   -m, --model MODEL                                                                                  [ required ]
 ;;;   -r, --reasoning-effort REASONING_EFFORT                                max
-;;;   -u, --enable-usage
+;;;   -U, --enable-usage
 ;;;   -C, --confirm-tool-call                                                                            [ Press Enter to confirm. ]
 ;;;   -s, --prompt-strings USER,ASSISTANT,TOOL_CALL,CONFIRM_TOOL_CALL,USAGE  > ,<,<<<,>>> [ Enter ] ,<<
 ;;;   -h, --help
@@ -33,7 +33,7 @@
    ["-e" "--api-key-env API_KEY_ENV" "[ required ]" :missing "Missing: --api-key-env"]
    ["-m" "--model MODEL" "[ required ]" :missing "Missing: --model"]
    ["-r" "--reasoning-effort REASONING_EFFORT" :default "max"]
-   ["-u" "--enable-usage"]
+   ["-U" "--enable-usage"]
    ["-C" "--confirm-tool-call" "[ Press Enter to confirm. ]"]
    ["-s" "--prompt-strings USER,ASSISTANT,TOOL_CALL,CONFIRM_TOOL_CALL,USAGE" :default "> ,<,<<<,>>> [ Enter ] ,<<"]
    ["-h" "--help"]])
