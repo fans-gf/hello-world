@@ -3,14 +3,15 @@
 ;;; Usage: clj -M -m noob [options]
 ;;; 
 ;;; Options:
-;;;   -b, --base-url BASE_URL                                                                            [ required ]
-;;;   -e, --api-key-env API_KEY_ENV                                                                      [ required ]
-;;;   -m, --model MODEL                                                                                  [ required ]
-;;;   -r, --reasoning-effort REASONING_EFFORT                                max
+;;;   -b, --base-url BASE_URL                         [ required ]
+;;;   -e, --api-key-env API_KEY_ENV                   [ required ]
+;;;   -m, --model MODEL                               [ required ]
+;;;   -r, --reasoning-effort REASONING_EFFORT  max
 ;;;   -U, --enable-usage
-;;;   -C, --confirm-tool-call                                                                            [ Press Enter to confirm. ]
-;;;   -s, --prompt-strings USER,ASSISTANT,TOOL_CALL,CONFIRM_TOOL_CALL,USAGE  > ,<,<<<,>>> [ Enter ] ,<<
+;;;   -C, --confirm-tool-call                         [ Press Enter to confirm. ]
+;;;   -s, --prompt-symbol PROMPT__SYMBOLS      ascii  [ ascii | icon | emoji ]
 ;;;   -h, --help
+;;; 
 ;;;
 ;;; [ Press ctrl-d to save. ]
 ;;; [ Press ctrl-c to stop. ]
@@ -25,7 +26,8 @@
             [clojure.tools.cli :as cli]))
 (def -name- "noob")
 
-(declare chat cli-options input-save options parse-options! ps-assistant ps-confirm-tool-call ps-tool-call ps-usage ps-user
+(declare chat cli-options input-save options parse-options!
+         prompt-strings ps-assistant ps-confirm ps-result ps-tool ps-usage ps-user
          run-agent run-bash-cmd run-bash-cmd-tool run-tool-call save! session! system-prompt show!)
 
 (def cli-options
@@ -35,8 +37,13 @@
    ["-r" "--reasoning-effort REASONING_EFFORT" :default "max"]
    ["-U" "--enable-usage"]
    ["-C" "--confirm-tool-call" "[ Press Enter to confirm. ]"]
-   ["-s" "--prompt-strings USER,ASSISTANT,TOOL_CALL,CONFIRM_TOOL_CALL,USAGE" :default "> ,<,<<<,>>> [ Enter ] ,<<"]
+   ["-s" "--prompt-symbol PROMPT__SYMBOLS" "[ ascii | icon | emoji ]" :default "ascii"]
    ["-h" "--help"]])
+
+(def prompt-strings
+  {:ascii {:ps-user "> " :ps-assistant "<" :ps-tool "<<<" :ps-result ">>>" :ps-usage "<<" :ps-confirm ">>> [ Enter ] "}
+   :icon {:ps-user "❯ " :ps-assistant "<✦" :ps-tool "<<<⚙" :ps-result ">>>↳" :ps-usage "<<∑" :ps-confirm "⚠ >>> [ ⏎ ] "}
+   :emoji {:ps-user "👤 > " :ps-assistant "🤖 <" :ps-tool "🛠️ <<<" :ps-result "📥 >>>" :ps-usage "📊 <<" :ps-confirm "⚠️ >>> [ ↩️ ] "}})
 
 (defn parse-options! [args]
   (let [{:keys [summary options errors]} (cli/parse-opts args cli-options)
@@ -52,14 +59,14 @@
         (println)
         (println usage)
         (System/exit 2)))
-    (let [{:keys [prompt-strings]} options
-          [ps-user ps-assistant ps-tool-call ps-confirm-tool-call ps-usage]
-          (str/split prompt-strings  #",")]
+    (let [{:keys [ps-user ps-assistant ps-tool ps-result ps-usage ps-confirm]}
+          ((-> options :prompt-symbol keyword) prompt-strings)]
       (def ps-user ps-user)
       (def ps-assistant ps-assistant)
-      (def ps-tool-call ps-tool-call)
-      (def ps-confirm-tool-call ps-confirm-tool-call)
-      (def ps-usage ps-usage))
+      (def ps-tool ps-tool)
+      (def ps-result ps-result)
+      (def ps-usage ps-usage)
+      (def ps-confirm ps-confirm))
     (def options options)))
 
 (defn save! [messages]
@@ -147,14 +154,16 @@
                      messages]
   (let [function (requiring-resolve (symbol -name- name))
         arguments-map (json/parse-string arguments true)
-        {confirm-tool-call? :confirm-tool-call} options
+        {:keys [confirm-tool-call]} options
         hook {:before! (fn [cmd]
-                         (when confirm-tool-call?
-                           (println ps-tool-call)
+                         (when confirm-tool-call
+                           (println ps-tool)
                            (println cmd)
-                           (input-save ps-confirm-tool-call messages)))
+                           (input-save ps-confirm messages)))
               :after! (fn [result]
-                        (when confirm-tool-call? (println result)))}]
+                        (when confirm-tool-call
+                          (println ps-result)
+                          (println result)))}]
     {:role "tool"
      :tool_call_id id
      :content (function arguments-map hook)}))
