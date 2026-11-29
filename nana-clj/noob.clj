@@ -88,12 +88,12 @@
                            :required ["cmd"]}}})
 
 (defn run-bash-cmd [{:keys [cmd]} {:keys [before! after!]}]
-  (before! cmd)
+  (when before! (before! cmd))
   (let [{:keys [exit out err]} (sh/sh "bash" "-lc" cmd)
         result (if (zero? exit)
                  (str out err)
                  (str "exit_code=" exit "\n" out err))]
-    (doto result after!)))
+    (when after! (doto result after!))))
 
 (defn chat [messages]
   (let [{:keys [base-url api-key-env model reasoning-effort]} options
@@ -134,8 +134,7 @@
                            (println cmd)
                            (input-save ps-confirm-tool-call messages)))
               :after! (fn [result]
-                        (when confirm-tool-call?
-                          (println result)))}]
+                        (when confirm-tool-call? (println result)))}]
     {:role "tool"
      :tool_call_id id
      :content (function arguments-map hook)}))
