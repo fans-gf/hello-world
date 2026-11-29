@@ -46,6 +46,25 @@
    :icon {:user "❯ " :assistant "< ✦" :tool "<<< ⚙" :result ">>> ↳" :usage "<< ∑" :confirm "⚠ >>> [ ⏎ ] "}
    :emoji {:user "👤 > " :assistant "🤖 <" :tool "🛠️ <<<" :result "📥 >>>" :usage "📊 <<" :confirm "⚠️ >>> [ ↩️ ] "}})
 
+(def total-usage-keys [:completes :caches :misses :reasonings :finals])
+
+(def system-prompt
+  (str/join "\n"
+            ["You are bash specialist."
+             "- Echo exactly the same back to simple greetings."
+             "- Prefer to use `stdin stdout stderr` for non-complex tasks."
+             "- Always use `/tmp` as default work space rather than the current directory."
+             "- Don't download or install anything before consult with me for permission."
+             "- Forbidden from `sudo`-ing anyway."
+             "- Forbidden from `rm`-ing anything anyway."]))
+
+(def run-bash-cmd-tool
+  {:type "function"
+   :function {:name "run-bash-cmd"
+              :parameters {:type "object"
+                           :properties {:cmd {:type "string"}}
+                           :required ["cmd"]}}})
+
 (defn parse-options! [args]
   (let [{:keys [summary options errors]} (cli/parse-opts args cli-options)
         help (str "Run \"" -name- "\", the nano agent loop on chat completion endpoints.\n\n"
@@ -69,23 +88,6 @@
       (def ps-usage usage)
       (def ps-confirm confirm))
     (def options options)))
-
-(def system-prompt
-  (str/join "\n"
-            ["You are bash specialist."
-             "- Echo exactly the same back to simple greetings."
-             "- Prefer to use `stdin stdout stderr` for non-complex tasks."
-             "- Always use `/tmp` as default work space rather than the current directory."
-             "- Don't download or install anything before consult with me for permission."
-             "- Forbidden from `sudo`-ing anyway."
-             "- Forbidden from `rm`-ing anything anyway."]))
-
-(def run-bash-cmd-tool
-  {:type "function"
-   :function {:name "run-bash-cmd"
-              :parameters {:type "object"
-                           :properties {:cmd {:type "string"}}
-                           :required ["cmd"]}}})
 
 (defn run-bash-cmd [{:keys [cmd]} {:keys [before! after!]}]
   (when before! (before! cmd))
@@ -150,8 +152,6 @@
     (spit file-name messages-str)
     (println)
     (println "[" file-name "saved. ]")))
-
-(def total-usage-keys [:completes :caches :misses :reasonings :finals])
 
 (defn run-usage-complete [{:keys [prompt_tokens completion_tokens]
                            {cached :cached_tokens} :prompt_tokens_details
