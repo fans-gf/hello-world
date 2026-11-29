@@ -168,8 +168,7 @@
            [{assistant-message :message}] :choices} (-> messages+user chat :body)
           {:keys [tool_calls content]} assistant-message
           messages+user+assistant (conj messages+user assistant-message)]
-      (when (:enable-usage options)
-        (show! usage))
+      (when (:enable-usage options) (show! usage))
       (if-let [no-tool-calls? (-> tool_calls seq not)]
         (do (println ps-assistant)
             (println content)
