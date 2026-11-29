@@ -3,11 +3,12 @@
 ;;; Usage: clj -M -m noob [options]
 ;;; 
 ;;; Options:
-;;;   -b, --base-url BASE_URL                       [ required ]
-;;;   -e, --api-key-env API_KEY_ENV                 [ required ]
-;;;   -m, --model MODEL                             [ required ]
-;;;   -r, --reasoning-effort REASONING_EFFORT  max
-;;;   -C, --confim-tool-call                        [ Press Enter to confirm. ]
+;;;   -b, --base-url BASE_URL                                                                   [ required ]
+;;;   -e, --api-key-env API_KEY_ENV                                                             [ required ]
+;;;   -m, --model MODEL                                                                         [ required ]
+;;;   -r, --reasoning-effort REASONING_EFFORT                          max
+;;;   -C, --confim-tool-call                                                                    [ Press Enter to confirm. ]
+;;;   -s, --prompt-strings USER,ASSISTANT,TOOL_CALL,CONFIRM_TOOL_CALL  > ,<,<<<,>>> [ Enter ]
 ;;;   -h, --help
 ;;;
 ;;; [ Press ctrl-d to save. ]
@@ -24,7 +25,7 @@
 (def -name- "noob")
 
 (declare chat cli-options input-save options parse-options!
-         ps-input ps-assistant ps-tool-call ps-confirm-tool-call
+         ps-user ps-assistant ps-tool-call ps-confirm-tool-call
          run-agent run-bash-cmd run-bash-cmd-tool run-tool-call save! system-prompt)
 
 (def cli-options
