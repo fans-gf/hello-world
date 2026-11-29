@@ -7,7 +7,7 @@
 ;;;   -e, --api-key-env API_KEY_ENV                   [ required ]
 ;;;   -m, --model MODEL                               [ required ]
 ;;;   -r, --reasoning-effort REASONING_EFFORT  max
-;;;   -U, --enable-usage
+;;;   -U, --show-usage
 ;;;   -C, --confirm-tool-call                         [ Press Enter to confirm. ]
 ;;;   -s, --prompt-symbol PROMPT__SYMBOLS      ascii  [ ascii | icon | emoji ]
 ;;;   -h, --help
@@ -26,76 +26,49 @@
             [clojure.tools.cli :as cli]))
 (def -name- "noob")
 
-(declare chat cli-options input-save options parse-options!
+(declare cli-options input-save options parse-options!
          prompt-strings ps-assistant ps-confirm ps-result ps-tool ps-usage ps-user
-         run-agent run-bash-cmd run-bash-cmd-tool run-tool-call save! session! system-prompt show!)
+         run-agent-turn run-bash-cmd run-bash-cmd-tool run-chat-complete run-tool-call run-usage-complete
+         save! system-prompt total-usage-keys)
 
 (def cli-options
   [["-b" "--base-url BASE_URL" "[ required ]" :missing "Missing: --base-url"]
    ["-e" "--api-key-env API_KEY_ENV" "[ required ]" :missing "Missing: --api-key-env"]
    ["-m" "--model MODEL" "[ required ]" :missing "Missing: --model"]
    ["-r" "--reasoning-effort REASONING_EFFORT" :default "max"]
-   ["-U" "--enable-usage"]
+   ["-U" "--show-usage"]
    ["-C" "--confirm-tool-call" "[ Press Enter to confirm. ]"]
    ["-s" "--prompt-symbol PROMPT__SYMBOLS" "[ ascii | icon | emoji ]" :default "ascii"]
    ["-h" "--help"]])
 
 (def prompt-strings
-  {:ascii {:ps-user "> " :ps-assistant "<" :ps-tool "<<<" :ps-result ">>>" :ps-usage "<<" :ps-confirm ">>> [ Enter ] "}
-   :icon {:ps-user "❯ " :ps-assistant "<✦" :ps-tool "<<<⚙" :ps-result ">>>↳" :ps-usage "<<∑" :ps-confirm "⚠ >>> [ ⏎ ] "}
-   :emoji {:ps-user "👤 > " :ps-assistant "🤖 <" :ps-tool "🛠️ <<<" :ps-result "📥 >>>" :ps-usage "📊 <<" :ps-confirm "⚠️ >>> [ ↩️ ] "}})
+  {:ascii {:user "> " :assistant "<" :tool "<<<" :result ">>>" :usage "<<" :confirm ">>> [ Enter ] "}
+   :icon {:user "❯ " :assistant "< ✦" :tool "<<< ⚙" :result ">>> ↳" :usage "<< ∑" :confirm "⚠ >>> [ ⏎ ] "}
+   :emoji {:user "👤 > " :assistant "🤖 <" :tool "🛠️ <<<" :result "📥 >>>" :usage "📊 <<" :confirm "⚠️ >>> [ ↩️ ] "}})
 
 (defn parse-options! [args]
   (let [{:keys [summary options errors]} (cli/parse-opts args cli-options)
-        usage (str "Run \"" -name- "\", the nano agent loop on chat completion endpoints.\n\n"
-                   "Usage: clj -M -m " -name- " [options]\n\nOptions:\n"
-                   summary)]
+        help (str "Run \"" -name- "\", the nano agent loop on chat completion endpoints.\n\n"
+                  "Usage: clj -M -m " -name- " [options]\n\nOptions:\n"
+                  summary)]
     (when (:help options)
-      (println usage)
+      (println help)
       (System/exit 0))
     (when errors
       (binding [*out* *err*]
         (println (str/join "\n" errors))
         (println)
-        (println usage)
+        (println help)
         (System/exit 2)))
-    (let [{:keys [ps-user ps-assistant ps-tool ps-result ps-usage ps-confirm]}
+    (let [{:keys [user assistant tool result usage confirm]}
           ((-> options :prompt-symbol keyword) prompt-strings)]
-      (def ps-user ps-user)
-      (def ps-assistant ps-assistant)
-      (def ps-tool ps-tool)
-      (def ps-result ps-result)
-      (def ps-usage ps-usage)
-      (def ps-confirm ps-confirm))
+      (def ps-user user)
+      (def ps-assistant assistant)
+      (def ps-tool tool)
+      (def ps-result result)
+      (def ps-usage usage)
+      (def ps-confirm confirm))
     (def options options)))
-
-(defn save! [messages]
-  (let [now (LocalDateTime/now)
-        fmt (DateTimeFormatter/ofPattern "yyyyMMdd_HHmmss")
-        now-str (.format now fmt)
-        file-name (str "messages_" now-str ".txt")
-        messages-str (json/generate-string messages)]
-    (spit file-name messages-str)
-    (println)
-    (println "[" file-name "saved. ]")))
-
-(def session! (zipmap [:turns :caches :misses :reasonings :finals] (repeat 0)))
-(defn show! [{:keys [prompt_tokens completion_tokens]
-              {cached :cached_tokens} :prompt_tokens_details
-              {reasoning :reasoning_tokens} :completion_tokens_details}]
-  (let [missed (- prompt_tokens cached)
-        final (- completion_tokens reasoning)]
-    (def session! (merge-with + session!
-                              {:turns 1 :caches cached :misses missed :reasonings reasoning :finals final}))
-    (let [{:keys [turns caches misses reasonings finals]} session!
-          total (+ caches misses reasonings finals)]
-      (println ps-usage)
-      (printf "No. %,-12d%16s%16s%16s%16s%16s\n"
-              turns "cached" "missed" "reasoning" "final" "total")
-      (printf "%-16s%,16d%,16d%,16d%,16d%15.2f%%\n"
-              "turn" cached missed reasoning final (/ (* 100.0 caches) total))
-      (printf "%-16s%,16d%,16d%,16d%,16d%,16d\n"
-              "session" caches misses reasonings finals total))))
 
 (def system-prompt
   (str/join "\n"
@@ -122,7 +95,26 @@
                  (str "exit_code=" exit "\n" out err))]
     (when after! (doto result after!))))
 
-(defn chat [messages]
+(defn run-tool-call [{:keys [id]
+                      {:keys [name arguments]} :function}
+                     messages]
+  (let [function (requiring-resolve (symbol -name- name))
+        arguments-map (json/parse-string arguments true)
+        {:keys [confirm-tool-call]} options
+        hook {:before! (fn [cmd]
+                         (when confirm-tool-call
+                           (println ps-tool)
+                           (println cmd)
+                           (input-save ps-confirm messages)))
+              :after! (fn [result]
+                        (when confirm-tool-call
+                          (println ps-result)
+                          (println result)))}]
+    {:role "tool"
+     :tool_call_id id
+     :content (function arguments-map hook)}))
+
+(defn run-chat-complete [messages]
   (let [{:keys [base-url api-key-env model reasoning-effort]} options
         url (str "https://" base-url "/v1/chat/completions")
         api-key (System/getenv api-key-env)
@@ -149,39 +141,54 @@
             (save! messages))
           (recur true)))))
 
-(defn run-tool-call [{:keys [id]
-                      {:keys [name arguments]} :function}
-                     messages]
-  (let [function (requiring-resolve (symbol -name- name))
-        arguments-map (json/parse-string arguments true)
-        {:keys [confirm-tool-call]} options
-        hook {:before! (fn [cmd]
-                         (when confirm-tool-call
-                           (println ps-tool)
-                           (println cmd)
-                           (input-save ps-confirm messages)))
-              :after! (fn [result]
-                        (when confirm-tool-call
-                          (println ps-result)
-                          (println result)))}]
-    {:role "tool"
-     :tool_call_id id
-     :content (function arguments-map hook)}))
+(defn save! [messages]
+  (let [now (LocalDateTime/now)
+        fmt (DateTimeFormatter/ofPattern "yyyyMMdd_HHmmss")
+        now-str (.format now fmt)
+        file-name (str "messages_" now-str ".txt")
+        messages-str (json/generate-string messages)]
+    (spit file-name messages-str)
+    (println)
+    (println "[" file-name "saved. ]")))
 
-(defn run-agent [messages]
+(def total-usage-keys [:completes :caches :misses :reasonings :finals])
+
+(defn run-usage-complete [{:keys [prompt_tokens completion_tokens]
+                           {cached :cached_tokens} :prompt_tokens_details
+                           {reasoning :reasoning_tokens} :completion_tokens_details}
+                          total-usage]
+  (let [missed (- prompt_tokens cached)
+        final (- completion_tokens reasoning)
+        next-total-usage (merge-with + total-usage
+                                     (zipmap total-usage-keys
+                                             [1  cached missed reasoning final]))
+        {:keys [completes caches misses reasonings finals]} next-total-usage
+        total (+ caches misses reasonings finals)]
+    (when (:show-usage options)
+      (println ps-usage)
+      (printf "No. %,-12d%16s%16s%16s%16s%16s\n"
+              completes "cached" "missed" "reasoning" "final" "total")
+      (printf "%-16s%,16d%,16d%,16d%,16d%15.2f%%\n"
+              "complete" cached missed reasoning final (/ (* 100.0 caches) total))
+      (printf "%-16s%,16d%,16d%,16d%,16d%,16d\n"
+              "session" caches misses reasonings finals total))
+    next-total-usage))
+
+(defn run-agent-turn [[messages total-usage]]
   (loop [messages+user (let [user-prompt (input-save ps-user messages)
                              user-message {:role "user"
                                            :content user-prompt}]
-                         (conj messages user-message))]
+                         (conj messages user-message))
+         current-total-usage total-usage]
     (let [{:keys [usage]
-           [{assistant-message :message}] :choices} (-> messages+user chat :body)
+           [{assistant-message :message}] :choices} (-> messages+user run-chat-complete :body)
           {:keys [tool_calls content]} assistant-message
-          messages+user+assistant (conj messages+user assistant-message)]
-      (when (:enable-usage options) (show! usage))
+          messages+user+assistant (conj messages+user assistant-message)
+          next-total-usage (run-usage-complete usage current-total-usage)]
       (if-let [no-tool-calls? (-> tool_calls seq not)]
         (do (println ps-assistant)
             (println content)
-            messages+user+assistant)
+            [messages+user+assistant next-total-usage])
         (let [n (count tool_calls)
               messages+user+assistant+tools
               (loop [i 0
@@ -191,13 +198,16 @@
                   (let [tool-call (tool_calls i)
                         tool-message (run-tool-call tool-call messages+user+assistant+tool)]
                     (recur (inc i) (conj messages+user+assistant+tool tool-message)))))]
-          (recur messages+user+assistant+tools))))))
+          (recur messages+user+assistant+tools
+                 next-total-usage))))))
 
 (defn -main [& args]
   ((parse-options! args)
    (println "[ Press ctrl-d to save. ]")
    (println "[ Press ctrl-c to stop. ]")
-   (let [system-message {:role "system"
-                         :content system-prompt}]
-     (loop [messages [system-message]]
-       (recur (run-agent messages))))))
+   (let [messages [{:role "system"
+                    :content system-prompt}]
+         total-usage (zipmap total-usage-keys
+                             (repeat 0))]
+     (loop [session [messages total-usage]]
+       (recur (run-agent-turn session))))))
