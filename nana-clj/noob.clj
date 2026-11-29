@@ -25,12 +25,12 @@
             [clojure.string :as str]
             [clojure.tools.cli :as cli]))
 
-(def -name- "noob")
-
-(declare cli-options input-save options parse-options!
+(declare cli-options input-save -name- options parse-options!
          prompt-strings ps-assistant ps-confirm ps-result ps-tool ps-usage ps-user
          run-agent-turn run-bash-cmd run-bash-cmd-tool run-chat-complete run-tool-call run-usage-complete
          save! system-prompt total-usage-keys)
+
+(def -name- "noob")
 
 (def cli-options
   [["-b" "--base-url BASE_URL" "[ required ]" :missing "Missing: --base-url"]
