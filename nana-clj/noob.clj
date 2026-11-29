@@ -73,7 +73,7 @@
     (println "[" file-name "saved. ]")))
 
 (def session! (zipmap [:turns :caches :misses :reasonings :finals] (repeat 0)))
-(defn show! [{:keys [prompt_tokens completion_tokens total_tokens]
+(defn show! [{:keys [prompt_tokens completion_tokens]
               {cached :cached_tokens} :prompt_tokens_details
               {reasoning :reasoning_tokens} :completion_tokens_details}]
   (let [missed (- prompt_tokens cached)
