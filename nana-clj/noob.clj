@@ -28,7 +28,7 @@
 (declare cli-options input-save -name- options parse-options!
          prompt-strings ps-assistant ps-confirm ps-result ps-tool ps-usage ps-user
          run-agent-turn run-bash-cmd run-bash-cmd-tool run-chat-complete run-tool-call run-usage-complete
-         save! system-prompt total-usage-keys)
+         !save system-prompt total-usage-keys)
 
 (def -name- "noob")
 
@@ -141,10 +141,10 @@
       line
       (do (if saved?
             (println "[ No new messages to save. ]")
-            (save! messages))
+            (!save messages))
           (recur true)))))
 
-(defn save! [messages]
+(defn !save [messages]
   (let [now (LocalDateTime/now)
         fmt (DateTimeFormatter/ofPattern "yyyyMMdd_HHmmss")
         now-str (.format now fmt)
