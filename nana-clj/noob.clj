@@ -27,7 +27,7 @@
 
 (declare cli-options input-save instruction ->kebab-kw options !parse-options!
          prompt-strings ps-assistant ps-confirm ps-result ps-tool ps-usage ps-user
-         run-agent-turn run-bash-cmd run-chat-complete run-tool-call run-usage-complete
+         run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call run-usage-complete
          !save ->snake-str tools total-usage-keys)
 
 (def cli-options
@@ -105,7 +105,7 @@
              "- Forbidden from `sudo`-ing anyway."
              "- Forbidden from `rm`-ing anything anyway."]))
 
-(def run-bash-cmd
+(def run-bash-cmd-schema
   {:type "function"
    :function {:name "run-bash-cmd"
               :parameters {:type "object"
@@ -161,7 +161,7 @@
                            :decompress-body false
                            :form-params {:model model
                                          :reasoning-effort reasoning-effort
-                                         :tools [run-bash-cmd]
+                                         :tools [run-bash-cmd-schema]
                                          :messages messages}})]
       (-> resp :body (json/parse-string ->kebab-kw)))))
 
