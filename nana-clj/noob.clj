@@ -25,7 +25,7 @@
             [clojure.string :as str]
             [clojure.tools.cli :as cli]))
 
-(declare cli-options input-save -name- options parse-options!
+(declare cli-options input-save -name- options !parse-options!
          prompt-strings ps-assistant ps-confirm ps-result ps-tool ps-usage ps-user
          run-agent-turn run-bash-cmd run-bash-cmd-tool run-chat-complete run-tool-call run-usage-complete
          !save system-prompt total-usage-keys)
@@ -70,7 +70,7 @@
                            :properties {:cmd {:type "string"}}
                            :required ["cmd"]}}})
 
-(defn parse-options! [args]
+(defn !parse-options! [args]
   (let [{:keys [summary options errors]} (cli/parse-opts args cli-options)
         help (str "Run \"" -name- "\", the nano agent loop on chat completion endpoints.\n\n"
                   "Usage: clj -M -m " -name- " [options]\n\nOptions:\n"
@@ -207,7 +207,7 @@
                  next-total-usage))))))
 
 (defn -main [& args]
-  ((parse-options! args)
+  ((!parse-options! args)
    (println "[ Press ctrl-d to save. ]")
    (println "[ Press ctrl-c to stop. ]")
    (let [messages [{:role "system"
