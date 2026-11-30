@@ -33,7 +33,7 @@
         resp-body-str (.body (.send client req (HttpResponse$BodyHandlers/ofString)))]
     (json/read-str resp-body-str :key-fn keyword)))
 
-(defn run-tool-call [{:keys [id] {:keys [name arguments]} :function}]
+(defn run-tool-call [{:keys [id] {:keys [arguments]} :function}]
   (let [{:keys [cmd]} (json/read-str arguments :key-fn keyword)
         {:keys [out err]} (sh/sh "bash" "-lc" cmd)]
     {:role "tool"
