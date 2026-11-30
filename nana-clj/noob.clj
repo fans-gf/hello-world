@@ -44,7 +44,7 @@
 (def prompt-strings
   (let [symbol-keys [:ascii :icon :emoji]
         role-keys [:ps-user :ps-assistant :ps-tool :ps-result :ps-usage :ps-confirm]
-        role-values [["> "  "<"      "<<<"    ">>>"    "<<"    ">>> [ Enter ] "]
+        role-values [["> "    "<"    "<<<"    ">>>"    "<<"    ">>> [ Enter ] "]
                      ["❯ "    "✦ <"  "⚙ <<<"  "↳ >>>"  "∑ <<"  "⚠ >>> [ ⏎ ] "]
                      ["👤 > " "🤖 <" "🛠️ <<<" "📥 >>>" "📊 <<" "⚠️ >>> [ ↩️ ] "]]]
     (zipmap symbol-keys
