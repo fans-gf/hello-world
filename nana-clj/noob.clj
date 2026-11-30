@@ -82,12 +82,11 @@
   (loop [saved? false]
     (print prompt-string)
     (flush)
-    (if-let [line (read-line)]
-      line
-      (do (if saved?
-            (println "[ No new messages to save. ]")
-            (!save messages))
-          (recur true)))))
+    (or (read-line)
+        (do (if saved?
+              (println "[ No new messages to save. ]")
+              (!save messages))
+            (recur true)))))
 
 (defn !save [messages]
   (let [now (LocalDateTime/now)
