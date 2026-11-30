@@ -11,7 +11,6 @@
 ;;;   -C, --confirm-tool-call                         [ Press Enter to confirm. ]
 ;;;   -s, --prompt-symbol PROMPT_SYMBOL        ascii  [ ascii | icon | emoji ]
 ;;;   -h, --help
-;;; 
 ;;;
 ;;; [ Press ctrl-d to save. ]
 ;;; [ Press ctrl-c to stop. ]
