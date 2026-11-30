@@ -3,13 +3,14 @@
 ;;; Usage: clj -M -m noob [options]
 ;;; 
 ;;; Options:
-;;;   -b, --base-url BASE_URL                         [ required ]
-;;;   -e, --api-key-env API_KEY_ENV                   [ required ]
-;;;   -m, --model MODEL                               [ required ]
+;;;   -b, --base-url BASE_URL                            [ required ]
+;;;   -e, --api-key-env API_KEY_ENV                      [ required ]
+;;;   -m, --model MODEL                                  [ required ]
 ;;;   -r, --reasoning-effort REASONING_EFFORT  max
+;;;   -a, --user-agent USER_AGENT              clj-http
 ;;;   -U, --show-usage
-;;;   -C, --confirm-tool-call                         [ Press Enter to confirm. ]
-;;;   -s, --prompt-symbol PROMPT_SYMBOL        ascii  [ ascii | icon | emoji ]
+;;;   -C, --confirm-tool-call                            [ Press Enter to confirm. ]
+;;;   -s, --prompt-symbol PROMPT_SYMBOL        ascii     [ ascii | icon | emoji ]
 ;;;   -h, --help
 ;;;
 ;;; [ Press ctrl-d to save. ]
@@ -37,7 +38,7 @@
    ["-e" "--api-key-env API_KEY_ENV" "[ required ]" :missing "Missing: --api-key-env"]
    ["-m" "--model MODEL" "[ required ]" :missing "Missing: --model"]
    ["-r" "--reasoning-effort REASONING_EFFORT" :default "max"]
-   ["-a" "--user-agent USER_AGENT"]
+   ["-a" "--user-agent USER_AGENT" :default "clj-http"]
    ["-U" "--show-usage"]
    ["-C" "--confirm-tool-call" "[ Press Enter to confirm. ]"]
    ["-s" "--prompt-symbol PROMPT_SYMBOL" "[ ascii | icon | emoji ]" :default "ascii"]
