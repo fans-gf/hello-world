@@ -43,9 +43,13 @@
    ["-h" "--help"]])
 
 (def prompt-strings
-  {:ascii {:user "> " :assistant "<" :tool "<<<" :result ">>>" :usage "<<" :confirm ">>> [ Enter ] "}
-   :icon {:user "❯ " :assistant "< ✦" :tool "<<< ⚙" :result ">>> ↳" :usage "<< ∑" :confirm "⚠ >>> [ ⏎ ] "}
-   :emoji {:user "👤 > " :assistant "🤖 <" :tool "🛠️ <<<" :result "📥 >>>" :usage "📊 <<" :confirm "⚠️ >>> [ ↩️ ] "}})
+  (let [symbol-keys [:ascii :icon :emoji]
+        role-keys [:ps-user :ps-assistant :ps-tool :ps-result :ps-usage :ps-confirm]
+        role-values [["> "  "<"  "<<<"  ">>>"  "<<"  ">>> [ Enter ] "]
+                     ["❯ "  "< ✦" "<<< ⚙" ">>> ↳" "<< ∑" "⚠ >>> [ ⏎ ] "]
+                     ["👤 > " "🤖 <" "🛠️ <<<" "📥 >>>" "📊 <<" "⚠️ >>> [ ↩️ ] "]]]
+    (zipmap symbol-keys
+            (map (partial zipmap role-keys) role-values))))
 
 (def total-usage-keys [:completes :caches :misses :reasonings :finals])
 
@@ -80,14 +84,14 @@
         (println)
         (println help)
         (System/exit 2)))
-    (let [{:keys [user assistant tool result usage confirm]}
+    (let [{:keys [ps-user ps-assistant ps-tool ps-result ps-usage ps-confirm]}
           ((-> options :prompt-symbol keyword) prompt-strings)]
-      (def ps-user user)
-      (def ps-assistant assistant)
-      (def ps-tool tool)
-      (def ps-result result)
-      (def ps-usage usage)
-      (def ps-confirm confirm))
+      (def ps-user ps-user)
+      (def ps-assistant ps-assistant)
+      (def ps-tool ps-tool)
+      (def ps-result ps-result)
+      (def ps-usage ps-usage)
+      (def ps-confirm ps-confirm))
     (def options options)))
 
 (defn run-bash-cmd [{:keys [cmd]} {:keys [before! after!]}]
