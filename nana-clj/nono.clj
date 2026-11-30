@@ -8,25 +8,29 @@
   (:require [clojure.data.json :as json]
             [clojure.java.shell :as sh]))
 
-(def instruction "You are bash specialist. Echo exactly the same back to simple greetings.")
+(def instruction
+  "You are bash specialist. Echo exactly the same back to simple greetings.")
 
-(def run-bash-cmd-schema {:type "function"
-                          :function {:name "run-bash-cmd"
-                                     :parameters {:type "object"
-                                                  :properties {:cmd {:type "string"}}
-                                                  :required ["cmd"]}}})
+(def run-bash-cmd-schema
+  {:type "function"
+   :function {:name "run-bash-cmd"
+              :parameters {:type "object"
+                           :properties {:cmd {:type "string"}}
+                           :required ["cmd"]}}})
 
-(def tools {:run-bash-cmd (fn [{:keys [cmd]}]
-                            (let [{:keys [out err]} (sh/sh "bash" "-lc" cmd)]
-                              (str out err)))})
+(def tools
+  {:run-bash-cmd (fn [{:keys [cmd]}]
+                   (let [{:keys [out err]} (sh/sh "bash" "-lc" cmd)]
+                     (str out err)))})
 
 (defn run-tool-call [{:keys [id] {:keys [name arguments]} :function}]
-  (let [arguments (json/read-str arguments :key-fn keyword)]
+  (let [arguments-map (json/read-str arguments :key-fn keyword)]
     {:role "tool"
      :tool_call_id id
-     :content (((keyword name) tools) arguments)}))
+     :content (((keyword name) tools) arguments-map)}))
 
-(defonce client (.build (HttpClient/newBuilder)))
+(defonce client
+  (.build (HttpClient/newBuilder)))
 
 (defn chat [messages [base-url api-key-env model]]
   (let [url (URI/create (str "https://" base-url "/v1/chat/completions"))
