@@ -48,7 +48,7 @@
     (json/read-str resp-body-str :key-fn keyword)))
 
 (defn -main [& args]
-  (when (< (count args) 4) (System/exit 2))
+  (when (-> args count (= 4) not) (System/exit 2))
   (let [[prompt & args] args]
     (loop [messages [{:role "system" :content instruction}
                      {:role "user" :content prompt}]]
