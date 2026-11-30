@@ -4,5 +4,9 @@ __pycache__/
 .*.swp
 *.BAK
 *.BAK.*
+*.BAK/
+*.BAK.*/
 *.log
 *.log.*
+*.log/
+*.log.*/
