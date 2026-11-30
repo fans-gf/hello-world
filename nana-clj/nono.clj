@@ -16,6 +16,16 @@
                                                 :properties {:cmd {:type "string"}}
                                                 :required ["cmd"]}}})
 
+(def tools {:run-bash-cmd (fn [{:keys [cmd]}]
+                            (let [{:keys [out err]} (sh/sh "bash" "-lc" cmd)]
+                              (str out err)))})
+
+(defn run-tool-call [{:keys [id] {:keys [name arguments]} :function}]
+  (let [arguments (json/read-str arguments :key-fn keyword)]
+    {:role "tool"
+     :tool_call_id id
+     :content (((keyword name) tools) arguments)}))
+
 (defonce client (.build (HttpClient/newBuilder)))
 
 (defn chat [messages [base-url api-key-env model]]
@@ -32,13 +42,6 @@
                 (.build))
         resp-body-str (.body (.send client req (HttpResponse$BodyHandlers/ofString)))]
     (json/read-str resp-body-str :key-fn keyword)))
-
-(defn run-tool-call [{:keys [id] {:keys [arguments]} :function}]
-  (let [{:keys [cmd]} (json/read-str arguments :key-fn keyword)
-        {:keys [out err]} (sh/sh "bash" "-lc" cmd)]
-    {:role "tool"
-     :tool_call_id id
-     :content (str out err)}))
 
 (defn -main [& args]
   (when (< (count args) 4) (System/exit 2))

@@ -132,7 +132,7 @@
                       {:keys [name arguments]} :function}
                      messages]
   (let [function (requiring-resolve (symbol -name- name))
-        arguments-map (json/parse-string arguments ->kebab-kw)
+        arguments (json/parse-string arguments ->kebab-kw)
         {:keys [confirm-tool-call]} options
         hook {:before! (fn [cmd]
                          (when confirm-tool-call
@@ -145,7 +145,7 @@
                           (println result)))}]
     {:role "tool"
      :tool-call-id id
-     :content (function arguments-map hook)}))
+     :content (function arguments hook)}))
 
 (defn run-chat-complete [messages]
   (let [{:keys [base-url api-key-env model reasoning-effort user-agent]} options
