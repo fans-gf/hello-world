@@ -118,13 +118,14 @@
 
 (def ->snake-str (memoize csk/->snake_case_string))
 
-(def tools {:run-bash-cmd (fn [{:keys [cmd]} {:keys [before! after!]}]
-                            (when before! (before! cmd))
-                            (let [{:keys [exit out err]} (sh/sh "bash" "-lc" cmd)
-                                  result (if (zero? exit)
-                                           (str out err)
-                                           (str "exit_code=" exit "\n" out err))]
-                              (when after! (doto result after!))))})
+(def tools
+  {:run-bash-cmd (fn [{:keys [cmd]} {:keys [before! after!]}]
+                   (when before! (before! cmd))
+                   (let [{:keys [exit out err]} (sh/sh "bash" "-lc" cmd)
+                         result (if (zero? exit)
+                                  (str out err)
+                                  (str "exit_code=" exit "\n" out err))]
+                     (when after! (doto result after!))))})
 
 (defn run-tool-call [{:keys [id]
                       {:keys [name arguments]} :function}
