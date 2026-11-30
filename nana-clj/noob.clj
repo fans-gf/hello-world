@@ -51,7 +51,8 @@
                      ["❯ "    "✦ <"  "⚙ <<<"  "↳ >>>"  "∑ <<"  "⚠ >>> [ ⏎ ] "]
                      ["👤 > " "🤖 <" "🛠️ <<<" "📥 >>>" "📊 <<" "⚠️ >>> [ ↩️ ] "]]]
     (zipmap symbol-keys
-            (map (partial zipmap role-keys) role-values))))
+            (map (partial zipmap role-keys)
+                 role-values))))
 
 (defn !parse-options! [args]
   (let [{:keys [summary options errors]} (cli/parse-opts args cli-options)
