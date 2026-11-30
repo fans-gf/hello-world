@@ -112,11 +112,14 @@
                            :properties {:cmd {:type "string"}}
                            :required ["cmd"]}}})
 
-(def total-usage-keys [:completes :caches :misses :reasonings :finals])
+(def total-usage-keys
+  [:completes :caches :misses :reasonings :finals])
 
-(def ->kebab-kw (memoize csk/->kebab-case-keyword))
+(def ->kebab-kw
+  (memoize csk/->kebab-case-keyword))
 
-(def ->snake-str (memoize csk/->snake_case_string))
+(def ->snake-str
+  (memoize csk/->snake_case_string))
 
 (def tools
   {:run-bash-cmd (fn [{:keys [cmd]} {:keys [before! after!]}]
@@ -131,7 +134,7 @@
                       {:keys [name arguments]} :function}
                      messages]
   (let [function ((keyword name) tools)
-        arguments (json/parse-string arguments ->kebab-kw)
+        arguments-map (json/parse-string arguments ->kebab-kw)
         {:keys [confirm-tool-call]} options
         hook {:before! (fn [cmd]
                          (when confirm-tool-call
@@ -144,7 +147,7 @@
                           (println result)))}]
     {:role "tool"
      :tool-call-id id
-     :content (function arguments hook)}))
+     :content (function arguments-map hook)}))
 
 (defn run-chat-complete [messages]
   (let [{:keys [base-url api-key-env model reasoning-effort user-agent]} options
