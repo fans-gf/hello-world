@@ -51,25 +51,6 @@
     (zipmap symbol-keys
             (map (partial zipmap role-keys) role-values))))
 
-(def total-usage-keys [:completes :caches :misses :reasonings :finals])
-
-(def system-prompt
-  (str/join "\n"
-            ["You are bash specialist."
-             "- Echo exactly the same back to simple greetings."
-             "- Prefer to use `stdin stdout stderr` for non-complex tasks."
-             "- Always use `/tmp` as default work space rather than the current directory."
-             "- Don't download or install anything before consult with me for permission."
-             "- Forbidden from `sudo`-ing anyway."
-             "- Forbidden from `rm`-ing anything anyway."]))
-
-(def run-bash-cmd-tool
-  {:type "function"
-   :function {:name "run-bash-cmd"
-              :parameters {:type "object"
-                           :properties {:cmd {:type "string"}}
-                           :required ["cmd"]}}})
-
 (defn !parse-options! [args]
   (let [{:keys [summary options errors]} (cli/parse-opts args cli-options)
         help (str "Run \"" -name- "\", the nano agent loop on chat completion endpoints.\n\n"
@@ -93,6 +74,46 @@
       (def ps-usage ps-usage)
       (def ps-confirm ps-confirm))
     (def options options)))
+
+(defn input-save [prompt-string messages]
+  (loop [saved? false]
+    (print prompt-string)
+    (flush)
+    (if-let [line (read-line)]
+      line
+      (do (if saved?
+            (println "[ No new messages to save. ]")
+            (!save messages))
+          (recur true)))))
+
+(defn !save [messages]
+  (let [now (LocalDateTime/now)
+        fmt (DateTimeFormatter/ofPattern "yyyyMMdd_HHmmss")
+        now-str (.format now fmt)
+        file-name (str "messages_" now-str ".txt")
+        messages-str (json/generate-string messages)]
+    (spit file-name messages-str)
+    (println)
+    (println "[" file-name "saved. ]")))
+
+(def system-prompt
+  (str/join "\n"
+            ["You are bash specialist."
+             "- Echo exactly the same back to simple greetings."
+             "- Prefer to use `stdin stdout stderr` for non-complex tasks."
+             "- Always use `/tmp` as default work space rather than the current directory."
+             "- Don't download or install anything before consult with me for permission."
+             "- Forbidden from `sudo`-ing anyway."
+             "- Forbidden from `rm`-ing anything anyway."]))
+
+(def run-bash-cmd-tool
+  {:type "function"
+   :function {:name "run-bash-cmd"
+              :parameters {:type "object"
+                           :properties {:cmd {:type "string"}}
+                           :required ["cmd"]}}})
+
+(def total-usage-keys [:completes :caches :misses :reasonings :finals])
 
 (defn run-bash-cmd [{:keys [cmd]} {:keys [before! after!]}]
   (when before! (before! cmd))
@@ -136,27 +157,6 @@
                               :reasoning_effort reasoning-effort
                               :tools [run-bash-cmd-tool]
                               :messages messages}})))
-
-(defn input-save [prompt-string messages]
-  (loop [saved? false]
-    (print prompt-string)
-    (flush)
-    (if-let [line (read-line)]
-      line
-      (do (if saved?
-            (println "[ No new messages to save. ]")
-            (!save messages))
-          (recur true)))))
-
-(defn !save [messages]
-  (let [now (LocalDateTime/now)
-        fmt (DateTimeFormatter/ofPattern "yyyyMMdd_HHmmss")
-        now-str (.format now fmt)
-        file-name (str "messages_" now-str ".txt")
-        messages-str (json/generate-string messages)]
-    (spit file-name messages-str)
-    (println)
-    (println "[" file-name "saved. ]")))
 
 (defn run-usage-complete [{:keys [prompt_tokens completion_tokens]
                            {cached :cached_tokens} :prompt_tokens_details
