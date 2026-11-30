@@ -26,8 +26,8 @@
                                       :messages messages}
                                      :escape-slash false)
         req (-> (HttpRequest/newBuilder url)
-                (.header "Content-Type" "application/json")
                 (.header "Authorization" auth-token)
+                (.header "Content-Type" "application/json")
                 (.POST (HttpRequest$BodyPublishers/ofString req-body-str))
                 (.build))
         resp-body-str (.body (.send client req (HttpResponse$BodyHandlers/ofString)))]
