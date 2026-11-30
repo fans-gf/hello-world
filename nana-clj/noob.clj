@@ -93,7 +93,7 @@
         fmt (DateTimeFormatter/ofPattern "yyyyMMdd_HHmmss")
         now-str (.format now fmt)
         file-name (str "messages_" now-str ".txt")
-        messages-str (json/generate-string messages)]
+        messages-str (json/generate-string messages {:key-fn ->snake-str})]
     (spit file-name messages-str)
     (println)
     (println "[" file-name "saved. ]")))
