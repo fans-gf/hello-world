@@ -10,11 +10,11 @@
 
 (def instruction "You are bash specialist. Echo exactly the same back to simple greetings.")
 
-(def run-bash-cmd-tool {:type "function"
-                        :function {:name "run-bash-cmd"
-                                   :parameters {:type "object"
-                                                :properties {:cmd {:type "string"}}
-                                                :required ["cmd"]}}})
+(def run-bash-cmd {:type "function"
+                   :function {:name "run-bash-cmd"
+                              :parameters {:type "object"
+                                           :properties {:cmd {:type "string"}}
+                                           :required ["cmd"]}}})
 
 (def tools {:run-bash-cmd (fn [{:keys [cmd]}]
                             (let [{:keys [out err]} (sh/sh "bash" "-lc" cmd)]
@@ -32,7 +32,7 @@
   (let [url (URI/create (str "https://" base-url "/v1/chat/completions"))
         auth-token (str "Bearer " (System/getenv api-key-env))
         req-body-str (json/write-str {:model model
-                                      :tools [run-bash-cmd-tool]
+                                      :tools [run-bash-cmd]
                                       :messages messages}
                                      :escape-slash false)
         req (-> (HttpRequest/newBuilder url)

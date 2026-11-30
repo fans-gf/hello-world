@@ -25,12 +25,10 @@
             [clojure.tools.cli :as cli]
             [tick.core :as t]))
 
-(declare cli-options input-save ->kebab-kw -name- options !parse-options!
+(declare cli-options input-save instruction ->kebab-kw options !parse-options!
          prompt-strings ps-assistant ps-confirm ps-result ps-tool ps-usage ps-user
-         run-agent-turn run-bash-cmd run-bash-cmd-tool run-chat-complete run-tool-call run-usage-complete
-         !save ->snake-str instruction total-usage-keys)
-
-(def -name- "noob")
+         run-agent-turn run-bash-cmd run-chat-complete run-tool-call run-usage-complete
+         !save ->snake-str tools total-usage-keys)
 
 (def cli-options
   [["-b" "--base-url BASE_URL" "[ required ]" :missing "Missing: --base-url"]
@@ -55,8 +53,8 @@
 
 (defn !parse-options! [args]
   (let [{:keys [summary options errors]} (cli/parse-opts args cli-options)
-        help (str "Run \"" -name- "\", the nano agent loop on chat completion endpoints.\n\n"
-                  "Usage: clj -M -m " -name- " [options]\n\nOptions:\n"
+        help (str "Run noob, the nano agent loop on chat completion endpoints.\n\n"
+                  "Usage: clj -M -m noob [options]\n\nOptions:\n"
                   summary)]
     (when (:help options)
       (println help)
@@ -107,7 +105,7 @@
              "- Forbidden from `sudo`-ing anyway."
              "- Forbidden from `rm`-ing anything anyway."]))
 
-(def run-bash-cmd-tool
+(def run-bash-cmd
   {:type "function"
    :function {:name "run-bash-cmd"
               :parameters {:type "object"
@@ -120,18 +118,18 @@
 
 (def ->snake-str (memoize csk/->snake_case_string))
 
-(defn run-bash-cmd [{:keys [cmd]} {:keys [before! after!]}]
-  (when before! (before! cmd))
-  (let [{:keys [exit out err]} (sh/sh "bash" "-lc" cmd)
-        result (if (zero? exit)
-                 (str out err)
-                 (str "exit_code=" exit "\n" out err))]
-    (when after! (doto result after!))))
+(def tools {:run-bash-cmd (fn [{:keys [cmd]} {:keys [before! after!]}]
+                            (when before! (before! cmd))
+                            (let [{:keys [exit out err]} (sh/sh "bash" "-lc" cmd)
+                                  result (if (zero? exit)
+                                           (str out err)
+                                           (str "exit_code=" exit "\n" out err))]
+                              (when after! (doto result after!))))})
 
 (defn run-tool-call [{:keys [id]
                       {:keys [name arguments]} :function}
                      messages]
-  (let [function (requiring-resolve (symbol -name- name))
+  (let [function ((keyword name) tools)
         arguments (json/parse-string arguments ->kebab-kw)
         {:keys [confirm-tool-call]} options
         hook {:before! (fn [cmd]
@@ -162,7 +160,7 @@
                            :decompress-body false
                            :form-params {:model model
                                          :reasoning-effort reasoning-effort
-                                         :tools [run-bash-cmd-tool]
+                                         :tools [run-bash-cmd]
                                          :messages messages}})]
       (-> resp :body (json/parse-string ->kebab-kw)))))
 
