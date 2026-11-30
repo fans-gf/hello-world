@@ -17,14 +17,13 @@
 ;;; [ Press ctrl-c to stop. ]
 
 (ns noob
-  (:import [java.time LocalDateTime]
-           [java.time.format DateTimeFormatter])
   (:require [camel-snake-kebab.core :as csk]
             [cheshire.core :as json]
             [clj-http.client :as http]
             [clojure.java.shell :as sh]
             [clojure.string :as str]
-            [clojure.tools.cli :as cli]))
+            [clojure.tools.cli :as cli]
+            [tick.core :as t]))
 
 (declare cli-options input-save ->kebab-kw -name- options !parse-options!
          prompt-strings ps-assistant ps-confirm ps-result ps-tool ps-usage ps-user
@@ -89,9 +88,9 @@
             (recur true)))))
 
 (defn !save [messages]
-  (let [now (LocalDateTime/now)
-        fmt (DateTimeFormatter/ofPattern "yyyyMMdd_HHmmss")
-        now-str (.format now fmt)
+  (let [now (t/date-time)
+        fmt (t/formatter "yyyyMMdd_HHmmss")
+        now-str (t/format fmt now)
         file-name (str "messages_" now-str ".txt")
         messages-str (json/generate-string messages {:key-fn ->snake-str})]
     (spit file-name messages-str)
