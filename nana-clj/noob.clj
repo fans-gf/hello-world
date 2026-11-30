@@ -29,7 +29,7 @@
 (declare cli-options input-save ->kebab-kw -name- options !parse-options!
          prompt-strings ps-assistant ps-confirm ps-result ps-tool ps-usage ps-user
          run-agent-turn run-bash-cmd run-bash-cmd-tool run-chat-complete run-tool-call run-usage-complete
-         !save ->snake-str system-prompt total-usage-keys)
+         !save ->snake-str instruction total-usage-keys)
 
 (def -name- "noob")
 
@@ -98,7 +98,7 @@
     (println)
     (println "[" file-name "saved. ]")))
 
-(def system-prompt
+(def instruction
   (str/join "\n"
             ["You are bash specialist."
              "- Echo exactly the same back to simple greetings."
@@ -189,9 +189,9 @@
     total-usage))
 
 (defn run-agent-turn [[messages total-usage]]
-  (loop [messages+user (let [user-prompt (input-save ps-user messages)
+  (loop [messages+user (let [prompt (input-save ps-user messages)
                              user-message {:role "user"
-                                           :content user-prompt}]
+                                           :content prompt}]
                          (conj messages user-message))
          total-usage total-usage]
     (let [{:keys [usage]
@@ -220,7 +220,7 @@
    (println "[ Press ctrl-d to save. ]")
    (println "[ Press ctrl-c to stop. ]")
    (let [messages [{:role "system"
-                    :content system-prompt}]
+                    :content instruction}]
          total-usage (zipmap total-usage-keys
                              (repeat 0))]
      (loop [session [messages total-usage]]
