@@ -18,16 +18,17 @@
 (ns noob
   (:import [java.time LocalDateTime]
            [java.time.format DateTimeFormatter])
-  (:require [cheshire.core :as json]
+  (:require [camel-snake-kebab.core :as csk]
+            [cheshire.core :as json]
             [clj-http.client :as http]
             [clojure.java.shell :as sh]
             [clojure.string :as str]
             [clojure.tools.cli :as cli]))
 
-(declare cli-options input-save -name- options !parse-options!
+(declare cli-options input-save ->kebab-kw -name- options !parse-options!
          prompt-strings ps-assistant ps-confirm ps-result ps-tool ps-usage ps-user
          run-agent-turn run-bash-cmd run-bash-cmd-tool run-chat-complete run-tool-call run-usage-complete
-         !save system-prompt total-usage-keys)
+         !save ->snake-str system-prompt total-usage-keys)
 
 (def -name- "noob")
 
@@ -36,6 +37,7 @@
    ["-e" "--api-key-env API_KEY_ENV" "[ required ]" :missing "Missing: --api-key-env"]
    ["-m" "--model MODEL" "[ required ]" :missing "Missing: --model"]
    ["-r" "--reasoning-effort REASONING_EFFORT" :default "max"]
+   ["-a" "--user-agent USER_AGENT"]
    ["-U" "--show-usage"]
    ["-C" "--confirm-tool-call" "[ Press Enter to confirm. ]"]
    ["-s" "--prompt-symbol PROMPT_SYMBOL" "[ ascii | icon | emoji ]" :default "ascii"]
@@ -114,6 +116,10 @@
 
 (def total-usage-keys [:completes :caches :misses :reasonings :finals])
 
+(def ->kebab-kw (memoize csk/->kebab-case-keyword))
+
+(def ->snake-str (memoize csk/->snake_case_string))
+
 (defn run-bash-cmd [{:keys [cmd]} {:keys [before! after!]}]
   (when before! (before! cmd))
   (let [{:keys [exit out err]} (sh/sh "bash" "-lc" cmd)
@@ -126,7 +132,7 @@
                       {:keys [name arguments]} :function}
                      messages]
   (let [function (requiring-resolve (symbol -name- name))
-        arguments-map (json/parse-string arguments true)
+        arguments-map (json/parse-string arguments ->kebab-kw)
         {:keys [confirm-tool-call]} options
         hook {:before! (fn [cmd]
                          (when confirm-tool-call
@@ -138,31 +144,34 @@
                           (println ps-result)
                           (println result)))}]
     {:role "tool"
-     :tool_call_id id
+     :tool-call-id id
      :content (function arguments-map hook)}))
 
 (defn run-chat-complete [messages]
-  (let [{:keys [base-url api-key-env model reasoning-effort]} options
+  (let [{:keys [base-url api-key-env model reasoning-effort user-agent]} options
         url (str "https://" base-url "/v1/chat/completions")
         api-key (System/getenv api-key-env)
         auth-token (str "Bearer " api-key)]
-    (http/post url
-               {:headers {:authorization auth-token}
-                :cookie-policy :none
-                :content-type :json
-                :decompress-body false
-                :as :json
-                :form-params {:model model
-                              :reasoning_effort reasoning-effort
-                              :tools [run-bash-cmd-tool]
-                              :messages messages}})))
+    (let [resp (http/post url
+                          {:headers {:authorization auth-token
+                                     :user-agent user-agent}
+                           :cookie-policy :none
+                           :content-type :json
+                           :json-opts {:key-fn ->snake-str}
+                           :accept :json
+                           :decompress-body false
+                           :form-params {:model model
+                                         :reasoning-effort reasoning-effort
+                                         :tools [run-bash-cmd-tool]
+                                         :messages messages}})]
+      (-> resp :body (json/parse-string ->kebab-kw)))))
 
-(defn run-usage-complete [{:keys [prompt_tokens completion_tokens]
-                           {cached :cached_tokens} :prompt_tokens_details
-                           {reasoning :reasoning_tokens} :completion_tokens_details}
+(defn run-usage-complete [{:keys [prompt-tokens completion-tokens]
+                           {cached :cached-tokens} :prompt-tokens-details
+                           {reasoning :reasoning-tokens} :completion-tokens-details}
                           total-usage]
-  (let [missed (- prompt_tokens cached)
-        final (- completion_tokens reasoning)
+  (let [missed (- prompt-tokens cached)
+        final (- completion-tokens reasoning)
         next-total-usage (merge-with + total-usage
                                      (zipmap total-usage-keys
                                              [1  cached missed reasoning final]))
@@ -185,21 +194,21 @@
                          (conj messages user-message))
          current-total-usage total-usage]
     (let [{:keys [usage]
-           [{assistant-message :message}] :choices} (-> messages+user run-chat-complete :body)
-          {:keys [tool_calls content]} assistant-message
+           [{assistant-message :message}] :choices} (run-chat-complete messages+user)
+          {:keys [tool-calls content]} assistant-message
           messages+user+assistant (conj messages+user assistant-message)
           next-total-usage (run-usage-complete usage current-total-usage)]
-      (if-let [no-tool-calls? (-> tool_calls seq not)]
+      (if-let [no-tool-calls? (-> tool-calls seq not)]
         (do (println ps-assistant)
             (println content)
             [messages+user+assistant next-total-usage])
-        (let [n (count tool_calls)
+        (let [n (count tool-calls)
               messages+user+assistant+tools
               (loop [i 0
                      messages+user+assistant+tool messages+user+assistant]
                 (if (= i n)
                   messages+user+assistant+tool
-                  (let [tool-call (tool_calls i)
+                  (let [tool-call (tool-calls i)
                         tool-message (run-tool-call tool-call messages+user+assistant+tool)]
                     (recur (inc i) (conj messages+user+assistant+tool tool-message)))))]
           (recur messages+user+assistant+tools

@@ -1,5 +1,5 @@
 __pycache__/
-.cpcache
+.cpcache/
 .env
 .*.swp
 *.BAK
