@@ -27,7 +27,7 @@
 
 (declare cli-options input-save instruction ->kebab-kw options !parse-options!
          prompt-strings ps-assistant ps-confirm ps-result ps-tool ps-usage ps-user
-         run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call run-usage-complete
+         run-agent-complete run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call run-usage-complete
          !save ->snake-str tools total-usage-keys)
 
 (def cli-options
@@ -189,6 +189,10 @@
               "session" caches misses reasonings finals total))
     total-usage))
 
+(defn run-agent-complete [messages tool-call]
+  (let [message (run-tool-call tool-call messages)]
+    (conj messages message)))
+
 (defn run-agent-turn [[messages total-usage]]
   (loop [messages (let [prompt (input-save ps-user messages)
                         message {:role "user"
@@ -204,10 +208,7 @@
         (do (println ps-assistant)
             (println content)
             [messages total-usage])
-        (let [run-agent-complete (fn [messages tool-call]
-                                   (let [message (run-tool-call tool-call messages)]
-                                     (conj messages message)))
-              messages (reduce run-agent-complete messages tool-calls)]
+        (let [messages (reduce run-agent-complete messages tool-calls)]
           (recur messages total-usage))))))
 
 (defn -main [& args]
