@@ -35,16 +35,19 @@
 (defn chat [messages [base-url api-key-env model]]
   (let [url (URI/create (str "https://" base-url "/v1/chat/completions"))
         auth-token (str "Bearer " (System/getenv api-key-env))
-        req-body-str (json/write-str {:model model
-                                      :tools [run-bash-cmd-schema]
-                                      :messages messages}
-                                     :escape-slash false)
+        req-body {:model model
+                  :tools [run-bash-cmd-schema]
+                  :messages messages}
+        req-body-str (json/write-str req-body :escape-slash false)
+        publisher (HttpRequest$BodyPublishers/ofString req-body-str)
         req (-> (HttpRequest/newBuilder url)
                 (.header "Authorization" auth-token)
                 (.header "Content-Type" "application/json")
-                (.POST (HttpRequest$BodyPublishers/ofString req-body-str))
+                (.POST publisher)
                 (.build))
-        resp-body-str (.body (.send client req (HttpResponse$BodyHandlers/ofString)))]
+        handler (HttpResponse$BodyHandlers/ofString)
+        resp (.send client req handler)
+        resp-body-str (.body resp)]
     (json/read-str resp-body-str :key-fn keyword)))
 
 (defn -main [& args]
