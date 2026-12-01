@@ -26,10 +26,11 @@
                      (str out err)))})
 
 (defn run-tool-call [{:keys [id] {:keys [name arguments]} :function}]
-  (let [arguments-map (json/read-str arguments :key-fn keyword)]
+  (let [function ((keyword name) tools)
+        arguments-map (json/read-str arguments :key-fn keyword)]
     {:role "tool"
      :tool_call_id id
-     :content (((keyword name) tools) arguments-map)}))
+     :content (function arguments-map)}))
 
 (defonce client
   (.build (HttpClient/newBuilder)))
