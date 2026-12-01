@@ -57,7 +57,7 @@
                      {:role "user" :content prompt}]]
       (let [message (get-in (chat messages args)  [:choices 0 :message])
             {:keys [content tool_calls]} message]
-        (if (-> tool_calls seq not)
+        (if (empty? tool_calls)
           (println content)
           (recur (into (conj messages message) (mapv run-tool-call tool_calls)))))))
   (System/exit 0))
