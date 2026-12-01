@@ -8,7 +8,7 @@
   (:require [clojure.data.json :as json]
             [clojure.java.shell :as sh]))
 
-(declare chat client instruction run-agent run-bash-cmd-schema run-tool-call tools)
+(declare run-chat-complete client instruction run-agent-turn run-bash-cmd-schema run-tool-call tools)
 
 (def instruction
   "You are bash specialist. Echo exactly the same back to simple greetings.")
@@ -35,7 +35,7 @@
 (defonce client
   (.build (HttpClient/newBuilder)))
 
-(defn chat [messages [base-url api-key-env model]]
+(defn run-chat-complete [messages [base-url api-key-env model]]
   (let [url (URI/create (str "https://" base-url "/v1/chat/completions"))
         auth-token (str "Bearer " (System/getenv api-key-env))
         req-body {:model model
@@ -53,22 +53,22 @@
         resp-body-str (.body resp)]
     (json/read-str resp-body-str :key-fn keyword)))
 
-(defn run-agent [messages [prompt & config]]
-  (loop [messages+user (let [user-message {:role "user"
-                                           :content prompt}]
-                         (conj messages user-message))]
-    (let [assistant-message (get-in (chat messages+user config) [:choices 0 :message])
-          {:keys [content tool_calls]} assistant-message
-          messages+user+assistant (conj messages+user assistant-message)]
+(defn run-agent-turn [messages [prompt & config]]
+  (loop [messages (let [message {:role "user"
+                                 :content prompt}]
+                    (conj messages message))]
+    (let [{[{:keys [message]}] :choices} (run-chat-complete messages config)
+          {:keys [content tool_calls]} message
+          messages (conj messages message)]
       (if (empty? tool_calls)
         (println content)
         (let [tool-messages (mapv run-tool-call tool_calls)
-              messages+user+assistant+tools (into messages+user+assistant tool-messages)]
-          (recur messages+user+assistant+tools))))))
+              messages+tools (into messages tool-messages)]
+          (recur messages+tools))))))
 
 (defn -main [& args]
   (when (not= (count args) 4) (System/exit 2))
   (let [messages [{:role "system"
                    :content instruction}]]
-    (run-agent messages args))
+    (run-agent-turn messages args))
   (System/exit 0))
