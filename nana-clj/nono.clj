@@ -54,7 +54,7 @@
 
 (defn run-agent [messages config]
   (loop [messages messages]
-    (let [message (get-in (chat messages config) [:choices 0 :message])
+    (let [{[{:keys [message]}] :choices} (chat messages config)
           {:keys [content tool_calls]} message]
       (if (empty? tool_calls)
         (println content)
