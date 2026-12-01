@@ -1,5 +1,7 @@
 __pycache__/
 .cpcache/
+*tmp/
+*temp/
 .env
 .*.swp
 *.BAK
