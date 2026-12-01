@@ -62,9 +62,9 @@
           messages (conj messages message)]
       (if (empty? tool_calls)
         (println content)
-        (let [tool-messages (mapv run-tool-call tool_calls)
-              messages+tools (into messages tool-messages)]
-          (recur messages+tools))))))
+        (let [messages' (mapv run-tool-call tool_calls)
+              messages (into messages messages')]
+          (recur messages))))))
 
 (defn -main [& args]
   (when (not= (count args) 4) (System/exit 2))

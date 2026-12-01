@@ -204,16 +204,11 @@
         (do (println ps-assistant)
             (println content)
             [messages total-usage])
-        (let [n (count tool-calls)
-              messages+tools (loop [i 0
-                                    messages messages]
-                               (if (= i n)
-                                 messages
-                                 (let [tool-call (tool-calls i)
-                                       tool-message (run-tool-call tool-call messages)
-                                       messages+tool (conj messages tool-message)]
-                                   (recur (inc i) messages+tool))))]
-          (recur messages+tools total-usage))))))
+        (let [run-agent-complete (fn [messages tool-call]
+                                   (let [message (run-tool-call tool-call messages)]
+                                     (conj messages message)))
+              messages (reduce run-agent-complete messages tool-calls)]
+          (recur messages total-usage))))))
 
 (defn -main [& args]
   ((!parse-options! args)
