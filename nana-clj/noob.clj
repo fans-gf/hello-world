@@ -174,10 +174,10 @@
                           total-usage]
   (let [missed (- prompt-tokens cached)
         final (- completion-tokens reasoning)
-        total-usage (merge-with + total-usage
-                                (zipmap total-usage-keys
-                                        [1  cached missed reasoning final]))
-        {:keys [completes caches misses reasonings finals]} total-usage
+        total-usage-complete (merge-with + total-usage
+                                         (zipmap total-usage-keys
+                                                 [1  cached missed reasoning final]))
+        {:keys [completes caches misses reasonings finals]} total-usage-complete
         total (+ caches misses reasonings finals)]
     (when (:show-usage options)
       (println ps-usage)
@@ -187,7 +187,7 @@
               "complete" cached missed reasoning final (/ (* 100.0 caches) total))
       (printf "%-16s%,16d%,16d%,16d%,16d%,16d\n"
               "session" caches misses reasonings finals total))
-    total-usage))
+    total-usage-complete))
 
 (defn run-agent-turn [[messages total-usage]]
   (loop [messages+user (let [prompt (input-save ps-user messages)
@@ -199,22 +199,21 @@
            [{assistant-message :message}] :choices} (run-chat-complete messages+user)
           {:keys [tool-calls content]} assistant-message
           messages+user+assistant (conj messages+user assistant-message)
-          total-usage (run-usage-complete usage total-usage)]
+          total-usage-complete (run-usage-complete usage total-usage)]
       (if (empty? tool-calls)
         (do (println ps-assistant)
             (println content)
             [messages+user+assistant total-usage])
         (let [n (count tool-calls)
-              messages+user+assistant+tools
-              (loop [i 0
-                     messages+user+assistant+tool messages+user+assistant]
-                (if (= i n)
-                  messages+user+assistant+tool
-                  (let [tool-call (tool-calls i)
-                        tool-message (run-tool-call tool-call messages+user+assistant+tool)]
-                    (recur (inc i) (conj messages+user+assistant+tool tool-message)))))]
-          (recur messages+user+assistant+tools
-                 total-usage))))))
+              messages+user+assistant+tools (loop [i 0
+                                                   messages+user+assistant messages+user+assistant]
+                                              (if (= i n)
+                                                messages+user+assistant
+                                                (let [tool-call (tool-calls i)
+                                                      tool-message (run-tool-call tool-call messages+user+assistant)
+                                                      messages+user+assistant+tool (conj messages+user+assistant tool-message)]
+                                                  (recur (inc i) messages+user+assistant+tool))))]
+          (recur messages+user+assistant+tools total-usage-complete))))))
 
 (defn -main [& args]
   ((!parse-options! args)
