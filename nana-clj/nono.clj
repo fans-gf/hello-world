@@ -50,14 +50,18 @@
         resp-body-str (.body resp)]
     (json/read-str resp-body-str :key-fn keyword)))
 
+(defn run-agent [messages config]
+  (loop [messages messages]
+    (let [message (get-in (chat messages config) [:choices 0 :message])
+          {:keys [content tool_calls]} message]
+      (if (empty? tool_calls)
+        (println content)
+        (recur (into (conj messages message) (mapv run-tool-call tool_calls)))))))
+
 (defn -main [& args]
   (when (not= (count args) 4) (System/exit 2))
-  (let [[prompt & args] args]
-    (loop [messages [{:role "system" :content instruction}
-                     {:role "user" :content prompt}]]
-      (let [message (get-in (chat messages args)  [:choices 0 :message])
-            {:keys [content tool_calls]} message]
-        (if (empty? tool_calls)
-          (println content)
-          (recur (into (conj messages message) (mapv run-tool-call tool_calls)))))))
+  (let [[prompt & config] args
+        messages [{:role "system" :content instruction}
+                  {:role "user" :content prompt}]]
+    (run-agent messages config))
   (System/exit 0))
