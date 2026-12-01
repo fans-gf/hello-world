@@ -27,7 +27,7 @@
 
 (declare cli-options input-save instruction ->kebab-kw options !parse-options!
          prompt-strings ps-assistant ps-confirm ps-result ps-tool ps-usage ps-user
-         run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call run-usage-complete
+         run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call run-tool-call+ run-usage-complete
          !save ->snake-str tools total-usage-keys)
 
 (def cli-options
@@ -189,26 +189,27 @@
               "session" caches misses reasonings finals total))
     total-usage))
 
+(defn run-tool-call+ [messages tool-call]
+  (let [message (run-tool-call tool-call messages)]
+    (conj messages message)))
+
 (defn run-agent-turn [[messages total-usage]]
-  (let [run-tool-call (fn [messages tool-call]
-                        (let [message (run-tool-call tool-call messages)]
-                          (conj messages message)))]
-    (loop [messages (let [prompt (input-save ps-user messages)
-                          message {:role "user"
-                                   :content prompt}]
-                      (conj messages message))
-           total-usage total-usage]
-      (let [{:keys [usage]
-             [{:keys [message]}] :choices} (run-chat-complete messages)
-            {:keys [tool-calls content]} message
-            messages (conj messages message)
-            total-usage (run-usage-complete usage total-usage)]
-        (if (empty? tool-calls)
-          (do (println ps-assistant)
-              (println content)
-              [messages total-usage])
-          (let [messages (reduce run-tool-call messages tool-calls)]
-            (recur messages total-usage)))))))
+  (loop [messages (let [prompt (input-save ps-user messages)
+                        message {:role "user"
+                                 :content prompt}]
+                    (conj messages message))
+         total-usage total-usage]
+    (let [{:keys [usage]
+           [{:keys [message]}] :choices} (run-chat-complete messages)
+          {:keys [tool-calls content]} message
+          messages (conj messages message)
+          total-usage (run-usage-complete usage total-usage)]
+      (if (empty? tool-calls)
+        (do (println ps-assistant)
+            (println content)
+            [messages total-usage])
+        (let [messages (reduce run-tool-call+ messages tool-calls)]
+          (recur messages total-usage))))))
 
 (defn -main [& args]
   ((!parse-options! args)
