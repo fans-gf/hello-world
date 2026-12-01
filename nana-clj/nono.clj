@@ -8,6 +8,8 @@
   (:require [clojure.data.json :as json]
             [clojure.java.shell :as sh]))
 
+(declare chat client instruction run-agent run-bash-cmd-schema run-tool-call tools)
+
 (def instruction
   "You are bash specialist. Echo exactly the same back to simple greetings.")
 
