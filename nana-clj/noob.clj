@@ -200,7 +200,7 @@
           {:keys [tool-calls content]} assistant-message
           messages+user+assistant (conj messages+user assistant-message)
           total-usage (run-usage-complete usage total-usage)]
-      (if-let [no-tool-calls? (-> tool-calls seq not)]
+      (if (empty? tool-calls)
         (do (println ps-assistant)
             (println content)
             [messages+user+assistant total-usage])
