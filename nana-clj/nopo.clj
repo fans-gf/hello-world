@@ -26,10 +26,10 @@
             [clojure.tools.cli :as cli]
             [tick.core :as t]))
 
-(declare cli-options input-save instruction ->kebab-kw messages! options !parse-options!
+(declare cli-options input-save instruction ->kebab-kw messages! options parse-options!
          prompt-strings ps-assistant ps-confirm ps-result ps-tool ps-usage ps-user
-         !run-agent-turn! run-bash-cmd-schema run-chat-complete run-tool-call !run-usage-complete!
-         !save ->snake-str tools total-usage! total-usage-keys)
+         run-agent-turn! run-bash-cmd-schema run-chat-complete run-tool-call run-usage-complete!
+         save! ->snake-str tools total-usage! total-usage-keys)
 
 (def cli-options
   [["-b" "--base-url BASE_URL" "[ required ]" :missing "Missing: --base-url"]
@@ -52,7 +52,7 @@
             (map (partial zipmap role-keys)
                  role-values))))
 
-(defn !parse-options! [args]
+(defn parse-options! [args]
   (let [{:keys [summary options errors]} (cli/parse-opts args cli-options)
         help (str "Run nopo, the nano agent loop on chat completion endpoints.\n\n"
                   "Usage: clj -M -m nopo [options]\n\nOptions:\n"
@@ -83,10 +83,10 @@
     (or (read-line)
         (do (if saved?
               (println "[ No new messages to save. ]")
-              (!save))
+              (save!))
             (recur true)))))
 
-(defn !save []
+(defn save! []
   (let [now (t/date-time)
         fmt (t/formatter "yyyyMMdd_HHmmss")
         now-str (t/format fmt now)
@@ -168,9 +168,9 @@
                                          :messages messages!}})]
       (-> resp :body (json/parse-string ->kebab-kw)))))
 
-(defn !run-usage-complete! [{:keys [prompt-tokens completion-tokens]
-                             {cached :cached-tokens} :prompt-tokens-details
-                             {reasoning :reasoning-tokens} :completion-tokens-details}]
+(defn run-usage-complete! [{:keys [prompt-tokens completion-tokens]
+                            {cached :cached-tokens} :prompt-tokens-details
+                            {reasoning :reasoning-tokens} :completion-tokens-details}]
   (let [missed (- prompt-tokens cached)
         final (- completion-tokens reasoning)]
     (doseq [[k v] (zipmap total-usage-keys
@@ -187,7 +187,7 @@
         (printf "%-16s%,16d%,16d%,16d%,16d%,16d\n"
                 "session" caches misses reasonings finals total)))))
 
-(defn !run-agent-turn! []
+(defn run-agent-turn! []
   (let [prompt (input-save ps-user)
         message {:role "user"
                  :content prompt}]
@@ -197,7 +197,7 @@
              [{:keys [message]}] :choices} (run-chat-complete)
             {:keys [tool-calls content]} message]
         (.add messages! message)
-        (!run-usage-complete! usage)
+        (run-usage-complete! usage)
         (if (empty? tool-calls)
           (println content)
           (let [messages (mapv run-tool-call tool-calls)]
@@ -212,7 +212,7 @@
   (HashMap. (zipmap total-usage-keys
                     (repeat 0))))
 (defn -main [& args]
-  (!parse-options! args)
+  (parse-options! args)
   (println "[ Press ctrl-d to save. ]")
   (println "[ Press ctrl-c to stop. ]")
-  (while true (!run-agent-turn!)))
+  (while true (run-agent-turn!)))
