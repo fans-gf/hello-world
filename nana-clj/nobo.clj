@@ -1,14 +1,15 @@
-;;; Run "nono", the single turn agent loop on chat completions endpoints.
+;;; Run "nobo", the single turn agent loop on chat completions endpoints.
 ;;; 
-;;; Usage: clj -M -m nono PROMPT BASE_URL API_KEY_ENV MODEL
+;;; Usage: clj -M -m nobo PROMPT BASE_URL API_KEY_ENV MODEL
 
-(ns nono
+(ns nobo
   (:import [java.net URI]
-           [java.net.http HttpClient HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers])
+           [java.net.http HttpClient HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers]
+           [java.util ArrayList])
   (:require [clojure.data.json :as json]
             [clojure.java.shell :as sh]))
 
-(declare run-chat-complete client instruction run-agent-turn run-bash-cmd-schema run-tool-call tools)
+(declare messages! run-chat-complete client instruction run-agent-turn run-bash-cmd-schema run-tool-call tools)
 
 (def instruction
   "You are bash specialist. Echo exactly the same back to simple greetings.")
@@ -35,12 +36,12 @@
 (defonce client
   (.build (HttpClient/newBuilder)))
 
-(defn run-chat-complete [messages [base-url api-key-env model]]
+(defn run-chat-complete [[base-url api-key-env model]]
   (let [url (URI/create (str "https://" base-url "/v1/chat/completions"))
         auth-token (str "Bearer " (System/getenv api-key-env))
         req-body {:model model
                   :tools [run-bash-cmd-schema]
-                  :messages messages}
+                  :messages messages!}
         req-body-str (json/write-str req-body :escape-slash false)
         publisher (HttpRequest$BodyPublishers/ofString req-body-str)
         req (-> (HttpRequest/newBuilder url)
@@ -53,22 +54,24 @@
         resp-body-str (.body resp)]
     (json/read-str resp-body-str :key-fn keyword)))
 
-(defn run-agent-turn [messages [prompt & config]]
-  (loop [messages (let [message {:role "user"
-                                 :content prompt}]
-                    (conj messages message))]
-    (let [{[{:keys [message]}] :choices} (run-chat-complete messages config)
-          {:keys [content tool_calls]} message
-          messages (conj messages message)]
-      (if (empty? tool_calls)
-        (println content)
-        (let [messages' (mapv run-tool-call tool_calls)
-              messages (into messages messages')]
-          (recur messages))))))
+(defn run-agent-turn [[prompt & config]]
+  (let [message {:role "user"
+                 :content prompt}]
+    (.add messages! message)
+    (loop []
+      (let [{[{:keys [message]}] :choices} (run-chat-complete config)
+            {:keys [content tool_calls]} message]
+        (.add messages! message)
+        (if (empty? tool_calls)
+          (println content)
+          (let [messages (mapv run-tool-call tool_calls)]
+            (.addAll messages! messages)
+            (recur)))))))
 
 (defn -main [& args]
   (when (not= (count args) 4) (System/exit 2))
-  (let [messages [{:role "system"
-                   :content instruction}]]
-    (run-agent-turn messages args))
+  (def messages!
+    (ArrayList. [{:role "system"
+                  :content instruction}]))
+  (run-agent-turn args)
   (System/exit 0))
