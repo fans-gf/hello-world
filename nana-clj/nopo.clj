@@ -211,6 +211,7 @@
 (def total-usage!
   (HashMap. (zipmap total-usage-keys
                     (repeat 0))))
+
 (defn -main [& args]
   (parse-options! args)
   (println "[ Press ctrl-d to save. ]")
