@@ -9,7 +9,7 @@
             [clojure.java.shell :as sh]
             [clojure.string :as str]))
 
-(declare args do-p doto-p client input instruction run-agent-turn run-chat-complete run-bash-cmd-schema run-tool-call tools)
+(declare args do-p doto-p client input instruction run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call tools)
 
 (defn doto-p [arg ret]
   (doto (str/trim ret) ((partial println arg))))
