@@ -17,6 +17,11 @@
 (defn do-p [arg ret]
   (do (->> arg str/trim (println "<")) ret))
 
+(defn input [arg]
+  (print arg "")
+  (flush)
+  (read-line))
+
 (def instruction
   (str/join "\n"
             ["You are bash specialist."
@@ -67,13 +72,8 @@
         resp-body-str (.body resp)]
     (json/read-str resp-body-str :key-fn keyword)))
 
-(defn input []
-  (print "> ")
-  (flush)
-  (read-line))
-
 (defn run-agent-turn [messages _]
-  (loop [messages (conj messages {:role "user" :content (input)})]
+  (loop [messages (conj messages {:role "user" :content (input ">")})]
     (let [{[{:keys [message]}] :choices} (run-chat-complete messages args)
           {:keys [content tool_calls]} message
           messages (conj messages message)]
