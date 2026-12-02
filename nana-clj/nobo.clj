@@ -57,16 +57,16 @@
 (defn run-agent-turn [[prompt & config]]
   (let [message {:role "user"
                  :content prompt}]
-    (.add messages! message)
-    (loop []
-      (let [{[{:keys [message]}] :choices} (run-chat-complete config)
-            {:keys [content tool_calls]} message]
-        (.add messages! message)
-        (if (empty? tool_calls)
-          (println content)
-          (let [messages (mapv run-tool-call tool_calls)]
-            (.addAll messages! messages)
-            (recur)))))))
+    (.add messages! message))
+  (loop []
+    (let [{[{:keys [message]}] :choices} (run-chat-complete config)
+          {:keys [content tool_calls]} message]
+      (.add messages! message)
+      (if (empty? tool_calls)
+        (println content)
+        (let [messages (mapv run-tool-call tool_calls)]
+          (.addAll messages! messages)
+          (recur))))))
 
 (def messages!
   (ArrayList. [{:role "system"
