@@ -204,14 +204,15 @@
             (.addAll messages! messages)
             (recur)))))))
 
+(def messages!
+  (ArrayList. [{:role "system"
+                :content instruction}]))
+
+(def total-usage!
+  (HashMap. (zipmap total-usage-keys
+                    (repeat 0))))
 (defn -main [& args]
   (!parse-options! args)
   (println "[ Press ctrl-d to save. ]")
   (println "[ Press ctrl-c to stop. ]")
-  (def messages!
-    (ArrayList. [{:role "system"
-                  :content instruction}]))
-  (def total-usage!
-    (HashMap. (zipmap total-usage-keys
-                      (repeat 0))))
   (while true (!run-agent-turn!)))

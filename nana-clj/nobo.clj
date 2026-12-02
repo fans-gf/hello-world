@@ -68,10 +68,11 @@
             (.addAll messages! messages)
             (recur)))))))
 
+(def messages!
+  (ArrayList. [{:role "system"
+                :content instruction}]))
+
 (defn -main [& args]
   (when (not= (count args) 4) (System/exit 2))
-  (def messages!
-    (ArrayList. [{:role "system"
-                  :content instruction}]))
   (run-agent-turn args)
   (System/exit 0))
