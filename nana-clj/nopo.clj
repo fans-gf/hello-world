@@ -191,18 +191,18 @@
   (let [prompt (input-save ps-user)
         message {:role "user"
                  :content prompt}]
-    (.add messages! message)
-    (loop []
-      (let [{:keys [usage]
-             [{:keys [message]}] :choices} (run-chat-complete)
-            {:keys [tool-calls content]} message]
-        (.add messages! message)
-        (run-usage-complete! usage)
-        (if (empty? tool-calls)
-          (println content)
-          (let [messages (mapv run-tool-call tool-calls)]
-            (.addAll messages! messages)
-            (recur)))))))
+    (.add messages! message))
+  (loop []
+    (let [{:keys [usage]
+           [{:keys [message]}] :choices} (run-chat-complete)
+          {:keys [tool-calls content]} message]
+      (.add messages! message)
+      (run-usage-complete! usage)
+      (if (empty? tool-calls)
+        (println content)
+        (let [messages (mapv run-tool-call tool-calls)]
+          (.addAll messages! messages)
+          (recur))))))
 
 (def messages!
   (ArrayList. [{:role "system"
