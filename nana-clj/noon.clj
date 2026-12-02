@@ -1,4 +1,4 @@
-;;; Run "noon", the single turn agent loop on chat completions endpoints.
+;;; Run "noon", the nano agent loop on chat completions endpoints.
 ;;; 
 ;;; Usage: clj -M -m noon PROMPT BASE_URL API_KEY_ENV MODEL REASONING_EFFORT
 
