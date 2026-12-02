@@ -1,6 +1,6 @@
 ;;; Run "noon", the nano agent loop on chat completions endpoints.
 ;;; 
-;;; Usage: clj -M -m noon PROMPT BASE_URL API_KEY_ENV MODEL REASONING_EFFORT
+;;; Usage: clj -M -m noon BASE_URL API_KEY_ENV MODEL REASONING_EFFORT
 
 (ns noon
   (:import [java.net URI]
@@ -48,10 +48,11 @@
 (defonce client
   (.build (HttpClient/newBuilder)))
 
-(defn run-chat-complete [messages [base-url api-key-env model _]]
+(defn run-chat-complete [messages [base-url api-key-env model reasoning-effort]]
   (let [url (URI/create (str "https://" base-url "/v1/chat/completions"))
         auth-token (str "Bearer " (System/getenv api-key-env))
         req-body {:model model
+                  :reasoning_effort reasoning-effort
                   :tools [run-bash-cmd-schema]
                   :messages messages}
         req-body-str (json/write-str req-body :escape-slash false)
