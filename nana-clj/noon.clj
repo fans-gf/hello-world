@@ -28,7 +28,7 @@
 
 (defn ->trim [ret] (cond-> ret (string? ret) str/trim))
 (defn ->top [ps ret] (doto (->trim ret) ((partial println ps))))
-(defn ->dop [ps arg ret] (do (->> arg ->trim (println ps)) ret))
+(defn ->dop [ps item ret] (do (->> item ->trim (println ps)) ret))
 (defn ->debug [fmt ret] (->> ret ->trim (log/spyf :debug fmt)))
 
 (defn input [ps]
