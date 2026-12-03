@@ -65,6 +65,8 @@
         (System/exit 2)))
     (def options options)))
 
+(defonce client (.build (HttpClient/newBuilder)))
+
 ;;; agent
 
 (def instruction (str/join "\n" ["You are bash specialist."
@@ -90,8 +92,6 @@
     {:role "tool"
      :tool_call_id id
      :content (function arguments-map)}))
-
-(defonce client (.build (HttpClient/newBuilder)))
 
 (defn run-chat-complete [{:keys [user-agent base-url api-key-env model max-tokens reasoning-effort]}
                          messages]
