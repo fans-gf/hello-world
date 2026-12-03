@@ -11,12 +11,17 @@
             [clojure.string :as str]
             [clojure.tools.logging :as log]))
 
-(declare client config config-keys ->debug ->dop input instruction
+(declare client config config-info config-keys ->debug ->dop input instruction
          run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call run-usage-complete
          tools ->top total-usage-keys ->trim)
 
 (def config-keys
   [:user-agent :base-url :api-key-env :model :max-tokens :reasoning-effort])
+
+(def config-info
+  (->> config-keys
+       (map #(-> % name str/upper-case (str/replace \- \_)))
+       (str/join " ")))
 
 (defn ->debug [arg ret]
   (log/spyf :debug arg ret))
@@ -113,11 +118,9 @@
         (recur (into messages (mapv run-tool-call tool_calls)) total-usage)))))
 
 (defn -main [& args]
-  (let [actual (count args)
-        expected (count config-keys)]
-    (when (not= actual expected)
-      (println "Wrong number of args" actual "than" expected "expected, exit!")
-      (System/exit 2)))
+  (when (not= (count args) (count config-keys))
+    (println "Wrong number of [" config-info "], exit!")
+    (System/exit 2))
   (def config (zipmap config-keys args))
   (println "[ Press ctrl-c to stop. ]")
   (let [messages [{:role "system" :content instruction}]
