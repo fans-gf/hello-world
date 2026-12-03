@@ -41,7 +41,7 @@
              "- Use `stdin stdout stderr` for non-complex tasks."
              "- Your default workspace is not the `CWD` but `/tmp`."
              "- Neither download nor install anything before consult with me for permission."
-             "- Never`sudo` and never `rm` anyway."]))
+             "- Never `sudo` and never `rm` anyway."]))
 
 (def run-bash-cmd-schema
   {:type "function"
