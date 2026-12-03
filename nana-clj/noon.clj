@@ -86,7 +86,8 @@
                             (let [{:keys [out err]} (sh/sh "bash" "-lc" (->top ">>>" cmd))]
                               (->top "<<<" (str out err))))})
 
-(defn run-tool-call [{:keys [id] {:keys [name arguments]} :function}]
+(defn run-tool-call [{:keys [id]
+                      {:keys [name arguments]} :function}]
   (let [function ((keyword name) tools)
         arguments-map (json/read-str arguments :key-fn keyword)]
     {:role "tool"
