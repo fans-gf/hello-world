@@ -24,14 +24,13 @@
          run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call run-usage-complete
          tools ->top total-usage-keys ->trim)
 
-(def cli-options
-  [["-a" "--user-agent USER_AGENT" :default ""]
-   ["-b" "--base-url BASE_URL" "[ required ]" :missing "Missing: --base-url"]
-   ["-e" "--api-key-env API_KEY_ENV" "[ required ]" :missing "Missing: --api-key-env"]
-   ["-m" "--model MODEL" "[ required ]" :missing "Missing: --model"]
-   ["-t" "--max-tokens MAX_TOKENS" :default 2048 :parse-fn parse-long]
-   ["-r" "--reasoning-effort REASONING_EFFORT" :default "max"]
-   ["-h" "--help"]])
+(def cli-options [["-a" "--user-agent USER_AGENT" :default ""]
+                  ["-b" "--base-url BASE_URL" "[ required ]" :missing "Missing: --base-url"]
+                  ["-e" "--api-key-env API_KEY_ENV" "[ required ]" :missing "Missing: --api-key-env"]
+                  ["-m" "--model MODEL" "[ required ]" :missing "Missing: --model"]
+                  ["-t" "--max-tokens MAX_TOKENS" :default 2048 :parse-fn parse-long]
+                  ["-r" "--reasoning-effort REASONING_EFFORT" :default "max"]
+                  ["-h" "--help"]])
 
 (defn parse-options! [args]
   (let [{:keys [summary options errors]} (cli/parse-opts args cli-options)
@@ -65,26 +64,22 @@
        (drop-while empty?)
        first))
 
-(def instruction
-  (str/join "\n"
-            ["You are bash specialist."
-             "- Echo exactly the same back to simple greetings."
-             "- Use `stdin stdout stderr` for non-complex tasks."
-             "- Your default workspace is not the `CWD` but `/tmp`."
-             "- Neither download nor install anything before consult with me for permission."
-             "- Never `sudo` and never `rm` anyway."]))
+(def instruction (str/join "\n" ["You are bash specialist."
+                                 "- Echo exactly the same back to simple greetings."
+                                 "- Use `stdin stdout stderr` for non-complex tasks."
+                                 "- Your default workspace is not the `CWD` but `/tmp`."
+                                 "- Neither download nor install anything before consult with me for permission."
+                                 "- Never `sudo` and never `rm` anyway."]))
 
-(def run-bash-cmd-schema
-  {:type "function"
-   :function {:name "run-bash-cmd"
-              :parameters {:type "object"
-                           :properties {:cmd {:type "string"}}
-                           :required ["cmd"]}}})
+(def run-bash-cmd-schema {:type "function"
+                          :function {:name "run-bash-cmd"
+                                     :parameters {:type "object"
+                                                  :properties {:cmd {:type "string"}}
+                                                  :required ["cmd"]}}})
 
-(def tools
-  {:run-bash-cmd (fn [{:keys [cmd]}]
-                   (let [{:keys [out err]} (sh/sh "bash" "-lc" (->top ">>>" cmd))]
-                     (->top "<<<" (str out err))))})
+(def tools {:run-bash-cmd (fn [{:keys [cmd]}]
+                            (let [{:keys [out err]} (sh/sh "bash" "-lc" (->top ">>>" cmd))]
+                              (->top "<<<" (str out err))))})
 
 (defn run-tool-call [{:keys [id] {:keys [name arguments]} :function}]
   (let [function ((keyword name) tools)
