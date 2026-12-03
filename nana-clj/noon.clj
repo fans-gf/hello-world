@@ -88,9 +88,7 @@
                           total-usage]
   (let [missed (- prompt_tokens cached)
         final (- completion_tokens reasoning)]
-    (merge-with + total-usage
-                (zipmap total-usage-keys
-                        [1  cached missed reasoning final]))))
+    (merge-with + total-usage (zipmap total-usage-keys [1 cached missed reasoning final]))))
 
 (defn run-agent-turn [[messages total-usage] _]
   (loop [messages (conj messages {:role "user" :content (input ">")})
