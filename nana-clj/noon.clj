@@ -35,10 +35,10 @@
 
 (defn parse-options! [args]
   (let [{:keys [summary options errors]} (cli/parse-opts args cli-options)
-        help (str "Run noon, the nano agent loop on chat completion endpoints.\n\n"
-                  "Usage: clj [-J-Dorg.slf4j.simpleLogger.logFile=LOG_FILE] -M:[off|noon] -m noon [options]\n\n"
-                  "Options:\n"
-                  summary)]
+        help (str/join "\n" ["Run noon, the nano agent loop on chat completion endpoints.\n"
+                             "Usage: clj [-J-Dorg.slf4j.simpleLogger.logFile=LOG_FILE] -M:[off|noon] -m noon [options]\n"
+                             "Options:"
+                             summary])]
     (when (:help options)
       (println help)
       (System/exit 0))
