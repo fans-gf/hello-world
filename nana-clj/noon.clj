@@ -56,7 +56,7 @@
   (.build (HttpClient/newBuilder)))
 
 (defn run-chat-complete [messages [base-url api-key-env model reasoning-effort]]
-  (let [url (URI/create (str "https://" base-url "/v1/chat/completions"))
+  (let [uri (URI/create (str "https://" base-url "/v1/chat/completions"))
         auth-token (str "Bearer " (System/getenv api-key-env))
         req-body {:model model
                   :reasoning_effort reasoning-effort
@@ -64,7 +64,7 @@
                   :messages messages}
         req-body-str (json/write-str req-body :escape-slash false)
         publisher (HttpRequest$BodyPublishers/ofString req-body-str)
-        req (-> (HttpRequest/newBuilder url)
+        req (-> (HttpRequest/newBuilder uri)
                 (.header "Authorization" auth-token)
                 (.header "Content-Type" "application/json")
                 (.POST publisher)
