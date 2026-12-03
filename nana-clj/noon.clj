@@ -24,6 +24,22 @@
          run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call run-usage-complete
          tools ->top total-usage-keys ->trim)
 
+;;; util
+
+(defn ->trim [ret] (cond-> ret (string? ret) str/trim))
+(defn ->top [arg ret] (doto (->trim ret) ((partial println arg))))
+(defn ->dop [arg ret] (do (->> arg ->trim (println "<")) ret))
+(defn ->debug [arg ret] (->> ret ->trim (log/spyf :debug arg)))
+
+(defn input [arg]
+  (print arg "")
+  (flush)
+  (->> (repeatedly #(some-> (read-line) str/trim))
+       (drop-while empty?)
+       first))
+
+;;; conf
+
 (def cli-options [["-a" "--user-agent USER_AGENT" :default ""]
                   ["-b" "--base-url BASE_URL" "[ required ]" :missing "Missing: --base-url"]
                   ["-e" "--api-key-env API_KEY_ENV" "[ required ]" :missing "Missing: --api-key-env"]
@@ -49,20 +65,7 @@
         (System/exit 2)))
     (def options options)))
 
-(defn ->trim [ret] (cond-> ret (string? ret) str/trim))
-
-(defn ->top [arg ret] (doto (->trim ret) ((partial println arg))))
-
-(defn ->dop [arg ret] (do (->> arg ->trim (println "<")) ret))
-
-(defn ->debug [arg ret] (->> ret ->trim (log/spyf :debug arg)))
-
-(defn input [arg]
-  (print arg "")
-  (flush)
-  (->> (repeatedly #(some-> (read-line) str/trim))
-       (drop-while empty?)
-       first))
+;;; agent
 
 (def instruction (str/join "\n" ["You are bash specialist."
                                  "- Echo exactly the same back to simple greetings."
