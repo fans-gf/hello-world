@@ -1,7 +1,15 @@
-;;; Run "noon", the nano agent loop on chat completions endpoints.
+;;; Run noon, the nano agent loop on chat completion endpoints.
 ;;; 
-;;; Usage: clj [-J-Dorg.slf4j.simpleLogger.logFile=LOG_FILE] -M:[off|noon] -m \
-;;;            noon USER_AGENT BASE_URL API_KEY_ENV MODEL MAX_TOKENS REASONING_EFFORT
+;;; Usage: clj [-J-Dorg.slf4j.simpleLogger.logFile=LOG_FILE] -M:[off|noon] -m noon [options]
+;;; 
+;;; Options:
+;;;   -a, --user-agent USER_AGENT
+;;;   -b, --base-url BASE_URL                        [ required ]
+;;;   -e, --api-key-env API_KEY_ENV                  [ required ]
+;;;   -m, --model MODEL                              [ required ]
+;;;   -t, --max-tokens MAX_TOKENS              2048
+;;;   -r, --reasoning-effort REASONING_EFFORT  max
+;;;   -h, --help
 
 (ns noon
   (:import [java.net URI]
@@ -9,19 +17,37 @@
   (:require [clojure.data.json :as json]
             [clojure.java.shell :as sh]
             [clojure.string :as str]
+            [clojure.tools.cli :as cli]
             [clojure.tools.logging :as log]))
 
-(declare client config config-info config-keys ->debug ->dop input instruction
+(declare client ->debug ->dop input instruction options parse-options!
          run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call run-usage-complete
          tools ->top total-usage-keys ->trim)
 
-(def config-keys
-  [:user-agent :base-url :api-key-env :model :max-tokens :reasoning-effort])
+(def cli-options
+  [["-a" "--user-agent USER_AGENT" :default ""]
+   ["-b" "--base-url BASE_URL" "[ required ]" :missing "Missing: --base-url"]
+   ["-e" "--api-key-env API_KEY_ENV" "[ required ]" :missing "Missing: --api-key-env"]
+   ["-m" "--model MODEL" "[ required ]" :missing "Missing: --model"]
+   ["-t" "--max-tokens MAX_TOKENS" :default 2048 :parse-fn parse-long]
+   ["-r" "--reasoning-effort REASONING_EFFORT" :default "max"]
+   ["-h" "--help"]])
 
-(def config-info
-  (->> config-keys
-       (map #(-> % name str/upper-case (str/replace \- \_)))
-       (str/join " ")))
+(defn parse-options! [args]
+  (let [{:keys [summary options errors]} (cli/parse-opts args cli-options)
+        help (str "Run noon, the nano agent loop on chat completion endpoints.\n\n"
+                  "Usage: clj [-J-Dorg.slf4j.simpleLogger.logFile=LOG_FILE] -M:[off|noon] -m noon [options]\n\nOptions:\n"
+                  summary)]
+    (when (:help options)
+      (println help)
+      (System/exit 0))
+    (when errors
+      (binding [*out* *err*]
+        (println (str/join "\n" errors))
+        (println)
+        (println help)
+        (System/exit 2)))
+    (def options options)))
 
 (defn ->debug [arg ret]
   (log/spyf :debug arg ret))
@@ -77,7 +103,7 @@
   (let [uri (URI/create (str "https://" base-url "/v1/chat/completions"))
         auth-token (str "Bearer " (System/getenv api-key-env))
         req-body {:model model
-                  :max_tokens (parse-long max-tokens)
+                  :max_tokens max-tokens
                   :reasoning_effort reasoning-effort
                   :tools [run-bash-cmd-schema]
                   :messages messages}
@@ -109,7 +135,7 @@
   (loop [messages (conj messages {:role "user" :content (input ">")})
          total-usage total-usage]
     (let [{:keys [usage]
-           [{:keys [message]}] :choices} (run-chat-complete messages config)
+           [{:keys [message]}] :choices} (run-chat-complete messages options)
           messages (conj messages message)
           {:keys [content tool_calls]} message
           total-usage (->top "<<<" (run-usage-complete usage total-usage))]
@@ -118,10 +144,7 @@
         (recur (into messages (mapv run-tool-call tool_calls)) total-usage)))))
 
 (defn -main [& args]
-  (when (not= (count args) (count config-keys))
-    (println "Wrong number of [" config-info "], exit!")
-    (System/exit 2))
-  (def config (zipmap config-keys args))
+  (parse-options! args)
   (println "[ Press ctrl-c to stop. ]")
   (let [messages [{:role "system" :content instruction}]
         total-usage (zipmap total-usage-keys (repeat 0))]
