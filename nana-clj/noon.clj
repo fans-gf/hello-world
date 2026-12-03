@@ -86,4 +86,4 @@
 (defn -main [& args]
   (when (not= (count args) 4) (System/exit 2))
   (def args args)
-  (reduce run-agent-turn [{:role "system" :content instruction}] (repeat nil)))
+  (reduce run-agent-turn [{:role "system" :content instruction}] (repeat \_)))
