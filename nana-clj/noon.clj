@@ -27,12 +27,12 @@
 ;;; util
 
 (defn ->trim [ret] (cond-> ret (string? ret) str/trim))
-(defn ->top [arg ret] (doto (->trim ret) ((partial println arg))))
-(defn ->dop [arg ret] (do (->> arg ->trim (println "<")) ret))
-(defn ->debug [arg ret] (->> ret ->trim (log/spyf :debug arg)))
+(defn ->top [ps ret] (doto (->trim ret) ((partial println ps))))
+(defn ->dop [ps arg ret] (do (->> arg ->trim (println ps)) ret))
+(defn ->debug [fmt ret] (->> ret ->trim (log/spyf :debug fmt)))
 
-(defn input [arg]
-  (print arg "")
+(defn input [ps]
+  (print ps "")
   (flush)
   (->> (repeatedly #(some-> (read-line) str/trim))
        (drop-while empty?)
@@ -127,7 +127,7 @@
     (merge-with + total-usage (zipmap total-usage-keys [1 cached missed reasoning final]))))
 
 (defn run-agent-turn [[messages total-usage] _]
-  (loop [messages (conj messages {:role "user" :content (input ">")})
+  (loop [messages (conj messages {:role "user" :content (input \>)})
          total-usage total-usage]
     (let [{:keys [usage]
            [{:keys [message]}] :choices} (run-chat-complete options messages)
@@ -135,7 +135,7 @@
           {:keys [content tool_calls]} message
           total-usage (->top "<<<" (run-usage-complete usage total-usage))]
       (if (empty? tool_calls)
-        (->dop content [messages total-usage])
+        (->dop \< content [messages total-usage])
         (recur (into messages (mapv run-tool-call tool_calls)) total-usage)))))
 
 ;;; main
