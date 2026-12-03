@@ -50,13 +50,13 @@
         (System/exit 2)))
     (def options options)))
 
-(defn ->debug [arg ret] (log/spyf :debug arg ret))
-
 (defn ->trim [ret] (cond-> ret (string? ret) str/trim))
 
-(defn ->top [arg ret] (doto (->trim ret)  ((partial println arg))))
+(defn ->top [arg ret] (doto (->trim ret) ((partial println arg))))
 
 (defn ->dop [arg ret] (do (->> arg ->trim (println "<")) ret))
+
+(defn ->debug [arg ret] (->> ret ->trim (log/spyf :debug arg)))
 
 (defn input [arg]
   (print arg "")
