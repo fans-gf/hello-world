@@ -49,17 +49,13 @@
         (System/exit 2)))
     (def options options)))
 
-(defn ->debug [arg ret]
-  (log/spyf :debug arg ret))
+(defn ->debug [arg ret] (log/spyf :debug arg ret))
 
-(defn ->trim [ret]
-  (cond-> ret (string? ret) str/trim))
+(defn ->trim [ret] (cond-> ret (string? ret) str/trim))
 
-(defn ->top [arg ret]
-  (doto (->trim ret)  ((partial println arg))))
+(defn ->top [arg ret] (doto (->trim ret)  ((partial println arg))))
 
-(defn ->dop [arg ret]
-  (do (->> arg ->trim (println "<")) ret))
+(defn ->dop [arg ret] (do (->> arg ->trim (println "<")) ret))
 
 (defn input [arg]
   (print arg "")
@@ -96,8 +92,7 @@
      :tool_call_id id
      :content (function arguments-map)}))
 
-(defonce client
-  (.build (HttpClient/newBuilder)))
+(defonce client (.build (HttpClient/newBuilder)))
 
 (defn run-chat-complete [messages
                          {:keys [user-agent base-url api-key-env model max-tokens reasoning-effort]}]
@@ -121,8 +116,7 @@
         resp-body-str (.body resp)]
     (json/read-str (->debug "<<< %s" resp-body-str) :key-fn keyword)))
 
-(def total-usage-keys
-  [:completes :caches :misses :reasonings :finals])
+(def total-usage-keys [:completes :caches :misses :reasonings :finals])
 
 (defn run-usage-complete [{:keys [prompt_tokens completion_tokens]
                            {cached :cached_tokens} :prompt_tokens_details
