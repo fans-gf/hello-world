@@ -1,17 +1,21 @@
 ;;; Run "noon", the nano agent loop on chat completions endpoints.
 ;;; 
-;;; Usage: clj -M -m noon BASE_URL API_KEY_ENV MODEL REASONING_EFFORT
+;;; Usage: clj -M:[off|noon] -m noon BASE_URL API_KEY_ENV MODEL REASONING_EFFORT
 
 (ns noon
   (:import [java.net URI]
            [java.net.http HttpClient HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers])
   (:require [clojure.data.json :as json]
             [clojure.java.shell :as sh]
-            [clojure.string :as str]))
+            [clojure.string :as str]
+            [clojure.tools.logging :as log]))
 
-(declare args client ->dop input instruction
+(declare args client ->debug ->dop input instruction
          run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call run-usage-complete
          tools ->top total-usage-keys ->trim)
+
+(defn ->debug [arg ret]
+  (log/spyf :debug arg ret))
 
 (defn ->trim [ret]
   (cond-> ret (string? ret) str/trim))
@@ -68,7 +72,7 @@
                   :tools [run-bash-cmd-schema]
                   :messages messages}
         req-body-str (json/write-str req-body :escape-slash false)
-        publisher (HttpRequest$BodyPublishers/ofString req-body-str)
+        publisher (HttpRequest$BodyPublishers/ofString (->debug ">>> %s" req-body-str))
         req (-> (HttpRequest/newBuilder uri)
                 (.header "Authorization" auth-token)
                 (.header "Content-Type" "application/json")
@@ -77,7 +81,7 @@
         handler (HttpResponse$BodyHandlers/ofString)
         resp (.send client req handler)
         resp-body-str (.body resp)]
-    (json/read-str resp-body-str :key-fn keyword)))
+    (json/read-str (->debug "<<< %s" resp-body-str) :key-fn keyword)))
 
 (def total-usage-keys
   [:completes :caches :misses :reasonings :finals])
