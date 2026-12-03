@@ -9,18 +9,20 @@
             [clojure.java.shell :as sh]
             [clojure.string :as str]))
 
-(declare args do-p doto-p client input instruction run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call tools)
+(declare args client ->dop input instruction run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call tools ->top)
 
-(defn doto-p [arg ret]
+(defn ->top [arg ret]
   (doto (str/trim ret) ((partial println arg))))
 
-(defn do-p [arg ret]
+(defn ->dop [arg ret]
   (do (->> arg str/trim (println "<")) ret))
 
 (defn input [arg]
   (print arg "")
   (flush)
-  (read-line))
+  (->> (repeatedly #(some-> (read-line) str/trim))
+       (drop-while empty?)
+       first))
 
 (def instruction
   (str/join "\n"
@@ -40,8 +42,8 @@
 
 (def tools
   {:run-bash-cmd (fn [{:keys [cmd]}]
-                   (let [{:keys [out err]} (sh/sh "bash" "-lc" (doto-p ">>>" cmd))]
-                     (doto-p "<<<" (str out err))))})
+                   (let [{:keys [out err]} (sh/sh "bash" "-lc" (->top ">>>" cmd))]
+                     (->top "<<<" (str out err))))})
 
 (defn run-tool-call [{:keys [id] {:keys [name arguments]} :function}]
   (let [function ((keyword name) tools)
@@ -78,7 +80,7 @@
           {:keys [content tool_calls]} message
           messages (conj messages message)]
       (if (empty? tool_calls)
-        (do-p content messages)
+        (->dop content messages)
         (recur (into messages (mapv run-tool-call tool_calls)))))))
 
 (defn -main [& args]
