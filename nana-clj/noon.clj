@@ -112,7 +112,7 @@
 (defn -main [& args]
   (let [n (count args)]
     (when (not= n 6)
-      (println "Wrong number of args" n "but 6 expected, exit!")
+      (println "Wrong number of args" n "than 6 expected, exit!")
       (System/exit 2)))
   (def args args)
   (println "[ Press ctrl-c to stop. ]")
