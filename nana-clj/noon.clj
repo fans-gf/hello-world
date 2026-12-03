@@ -9,13 +9,18 @@
             [clojure.java.shell :as sh]
             [clojure.string :as str]))
 
-(declare args client ->dop input instruction run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call tools ->top)
+(declare args client ->dop input instruction
+         run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call run-usage-complete
+         tools ->top total-usage-keys ->trim)
+
+(defn ->trim [ret]
+  (cond-> ret (string? ret) str/trim))
 
 (defn ->top [arg ret]
-  (doto (str/trim ret) ((partial println arg))))
+  (doto (->trim ret)  ((partial println arg))))
 
 (defn ->dop [arg ret]
-  (do (->> arg str/trim (println "<")) ret))
+  (do (->> arg ->trim (println "<")) ret))
 
 (defn input [arg]
   (print arg "")
@@ -74,17 +79,35 @@
         resp-body-str (.body resp)]
     (json/read-str resp-body-str :key-fn keyword)))
 
-(defn run-agent-turn [messages _]
-  (loop [messages (conj messages {:role "user" :content (input ">")})]
-    (let [{[{:keys [message]}] :choices} (run-chat-complete messages args)
+(def total-usage-keys
+  [:completes :caches :misses :reasonings :finals])
+
+(defn run-usage-complete [{:keys [prompt_tokens completion_tokens]
+                           {cached :cached_tokens} :prompt_tokens_details
+                           {reasoning :reasoning_tokens} :completion_tokens_details}
+                          total-usage]
+  (let [missed (- prompt_tokens cached)
+        final (- completion_tokens reasoning)]
+    (merge-with + total-usage
+                (zipmap total-usage-keys
+                        [1  cached missed reasoning final]))))
+
+(defn run-agent-turn [[messages total-usage] _]
+  (loop [messages (conj messages {:role "user" :content (input ">")})
+         total-usage total-usage]
+    (let [{:keys [usage]
+           [{:keys [message]}] :choices} (run-chat-complete messages args)
+          messages (conj messages message)
           {:keys [content tool_calls]} message
-          messages (conj messages message)]
+          total-usage (->top "<<<" (run-usage-complete usage total-usage))]
       (if (empty? tool_calls)
-        (->dop content messages)
-        (recur (into messages (mapv run-tool-call tool_calls)))))))
+        (->dop content [messages total-usage])
+        (recur (into messages (mapv run-tool-call tool_calls)) total-usage)))))
 
 (defn -main [& args]
   (when (not= (count args) 4) (System/exit 2))
   (def args args)
   (println "[ Press ctrl-c to stop. ]")
-  (reduce run-agent-turn [{:role "system" :content instruction}] (repeat \_)))
+  (let [messages [{:role "system" :content instruction}]
+        total-usage (zipmap total-usage-keys (repeat 0))]
+    (reduce run-agent-turn [messages total-usage] (repeat \_))))
