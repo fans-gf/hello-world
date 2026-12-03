@@ -1,6 +1,6 @@
 ;;; Run "noon", the nano agent loop on chat completions endpoints.
 ;;; 
-;;; Usage: clj -M:[off|noon] -m noon BASE_URL API_KEY_ENV MODEL REASONING_EFFORT
+;;; Usage: clj -M:[off|noon] -m noon BASE_URL API_KEY_ENV MODEL MAX_TOKENS REASONING_EFFORT
 
 (ns noon
   (:import [java.net URI]
@@ -64,10 +64,11 @@
 (defonce client
   (.build (HttpClient/newBuilder)))
 
-(defn run-chat-complete [messages [base-url api-key-env model reasoning-effort]]
+(defn run-chat-complete [messages [base-url api-key-env model max-tokens reasoning-effort]]
   (let [uri (URI/create (str "https://" base-url "/v1/chat/completions"))
         auth-token (str "Bearer " (System/getenv api-key-env))
         req-body {:model model
+                  :max_tokens (parse-long max-tokens)
                   :reasoning_effort reasoning-effort
                   :tools [run-bash-cmd-schema]
                   :messages messages}
@@ -107,7 +108,7 @@
         (recur (into messages (mapv run-tool-call tool_calls)) total-usage)))))
 
 (defn -main [& args]
-  (when (not= (count args) 4) (System/exit 2))
+  (when (not= (count args) 5) (System/exit 2))
   (def args args)
   (println "[ Press ctrl-c to stop. ]")
   (let [messages [{:role "system" :content instruction}]
