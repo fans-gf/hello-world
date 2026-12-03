@@ -11,9 +11,12 @@
             [clojure.string :as str]
             [clojure.tools.logging :as log]))
 
-(declare args client ->debug ->dop input instruction
+(declare client config config-keys ->debug ->dop input instruction
          run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call run-usage-complete
          tools ->top total-usage-keys ->trim)
+
+(def config-keys
+  [:user-agent :base-url :api-key-env :model :max-tokens :reasoning-effort])
 
 (defn ->debug [arg ret]
   (log/spyf :debug arg ret))
@@ -65,7 +68,7 @@
 (defonce client
   (.build (HttpClient/newBuilder)))
 
-(defn run-chat-complete [messages [user-agent base-url api-key-env model max-tokens reasoning-effort]]
+(defn run-chat-complete [messages {:keys [user-agent base-url api-key-env model max-tokens reasoning-effort]}]
   (let [uri (URI/create (str "https://" base-url "/v1/chat/completions"))
         auth-token (str "Bearer " (System/getenv api-key-env))
         req-body {:model model
@@ -101,7 +104,7 @@
   (loop [messages (conj messages {:role "user" :content (input ">")})
          total-usage total-usage]
     (let [{:keys [usage]
-           [{:keys [message]}] :choices} (run-chat-complete messages args)
+           [{:keys [message]}] :choices} (run-chat-complete messages config)
           messages (conj messages message)
           {:keys [content tool_calls]} message
           total-usage (->top "<<<" (run-usage-complete usage total-usage))]
@@ -110,11 +113,12 @@
         (recur (into messages (mapv run-tool-call tool_calls)) total-usage)))))
 
 (defn -main [& args]
-  (let [n (count args)]
-    (when (not= n 6)
-      (println "Wrong number of args" n "than 6 expected, exit!")
+  (let [actual (count args)
+        expected (count config-keys)]
+    (when (not= actual expected)
+      (println "Wrong number of args" actual "than" expected "expected, exit!")
       (System/exit 2)))
-  (def args args)
+  (def config (zipmap config-keys args))
   (println "[ Press ctrl-c to stop. ]")
   (let [messages [{:role "system" :content instruction}]
         total-usage (zipmap total-usage-keys (repeat 0))]
