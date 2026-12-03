@@ -90,8 +90,8 @@
 
 (defonce client (.build (HttpClient/newBuilder)))
 
-(defn run-chat-complete [messages
-                         {:keys [user-agent base-url api-key-env model max-tokens reasoning-effort]}]
+(defn run-chat-complete [{:keys [user-agent base-url api-key-env model max-tokens reasoning-effort]}
+                         messages]
   (let [uri (URI/create (str "https://" base-url "/v1/chat/completions"))
         auth-token (str "Bearer " (System/getenv api-key-env))
         req-body {:model model
@@ -126,7 +126,7 @@
   (loop [messages (conj messages {:role "user" :content (input ">")})
          total-usage total-usage]
     (let [{:keys [usage]
-           [{:keys [message]}] :choices} (run-chat-complete messages options)
+           [{:keys [message]}] :choices} (run-chat-complete options messages)
           messages (conj messages message)
           {:keys [content tool_calls]} message
           total-usage (->top "<<<" (run-usage-complete usage total-usage))]
