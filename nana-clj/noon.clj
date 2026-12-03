@@ -86,4 +86,5 @@
 (defn -main [& args]
   (when (not= (count args) 4) (System/exit 2))
   (def args args)
+  (println "[ Press ctrl-c to stop. ]")
   (reduce run-agent-turn [{:role "system" :content instruction}] (repeat \_)))
