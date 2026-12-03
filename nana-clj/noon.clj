@@ -137,6 +137,8 @@
         (->dop content [messages total-usage])
         (recur (into messages (mapv run-tool-call tool_calls)) total-usage)))))
 
+;;; main
+
 (defn -main [& args]
   (parse-options! args)
   (println "[ Press ctrl-c to stop. ]")
