@@ -20,7 +20,7 @@
             [clojure.tools.cli :as cli]
             [clojure.tools.logging :as log]))
 
-(declare client ->debug ->dop input instruction options parse-options!
+(declare client cli-options ->debug ->dop input instruction options parse-options!
          run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call run-usage-complete
          tools ->top total-usage-keys ->trim)
 
