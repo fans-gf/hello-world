@@ -1,2 +1,12 @@
 {:paths ["."]
- :deps {org.clojure/data.json {:mvn/version "2.5.2"}}}
+ :deps {org.clojure/data.json {:mvn/version "2.5.2"}
+        org.clojure/tools.logging {:mvn/version "1.3.2"}
+        org.slf4j/slf4j-simple {:mvn/version "2.0.20"}}
+ :aliases
+ {:off {:jvm-opts ["-Dorg.slf4j.simpleLogger.defaultLogLevel=off"]}
+  :noon {:jvm-opts ["-Dorg.slf4j.simpleLogger.defaultLogLevel=off"
+                    "-Dorg.slf4j.simpleLogger.log.noon=debug"
+                    "-Dorg.slf4j.simpleLogger.showDateTime=true"
+                    "-Dorg.slf4j.simpleLogger.dateTimeFormat=yyyy-MM-dd HH:mm:ss"
+                    "-Dorg.slf4j.simpleLogger.showThreadName=false"
+                    "-Dorg.slf4j.simpleLogger.showLogName=false"]}}}
