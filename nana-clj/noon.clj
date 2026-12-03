@@ -1,6 +1,6 @@
 ;;; Run "noon", the nano agent loop on chat completions endpoints.
 ;;; 
-;;; Usage: clj -J-Dorg.slf4j.simpleLogger.logFile=[System.err|System.out|LOG_FILE] -M:[off|noon] -m \
+;;; Usage: clj [-J-Dorg.slf4j.simpleLogger.logFile=LOG_FILE] -M:[off|noon] -m \
 ;;;            noon USER_AGENT BASE_URL API_KEY_ENV MODEL MAX_TOKENS REASONING_EFFORT
 
 (ns noon
