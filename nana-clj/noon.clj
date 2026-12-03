@@ -1,7 +1,7 @@
 ;;; Run "noon", the nano agent loop on chat completions endpoints.
 ;;; 
 ;;; Usage: clj -J-Dorg.slf4j.simpleLogger.logFile=[System.err|System.out|LOG_FILE] -M:[off|noon] -m \
-;;;            noon BASE_URL API_KEY_ENV MODEL MAX_TOKENS REASONING_EFFORT
+;;;            noon USER_AGENT BASE_URL API_KEY_ENV MODEL MAX_TOKENS REASONING_EFFORT
 
 (ns noon
   (:import [java.net URI]
@@ -65,7 +65,7 @@
 (defonce client
   (.build (HttpClient/newBuilder)))
 
-(defn run-chat-complete [messages [base-url api-key-env model max-tokens reasoning-effort]]
+(defn run-chat-complete [messages [user-agent base-url api-key-env model max-tokens reasoning-effort]]
   (let [uri (URI/create (str "https://" base-url "/v1/chat/completions"))
         auth-token (str "Bearer " (System/getenv api-key-env))
         req-body {:model model
@@ -78,6 +78,7 @@
         req (-> (HttpRequest/newBuilder uri)
                 (.header "Authorization" auth-token)
                 (.header "Content-Type" "application/json")
+                (.header "User-Agent" user-agent)
                 (.POST publisher)
                 (.build))
         handler (HttpResponse$BodyHandlers/ofString)
@@ -109,7 +110,10 @@
         (recur (into messages (mapv run-tool-call tool_calls)) total-usage)))))
 
 (defn -main [& args]
-  (when (not= (count args) 5) (System/exit 2))
+  (let [n (count args)]
+    (when (not= n 6)
+      (println "Wrong number of args: " n "instead of 6, exit!")
+      (System/exit 2)))
   (def args args)
   (println "[ Press ctrl-c to stop. ]")
   (let [messages [{:role "system" :content instruction}]
