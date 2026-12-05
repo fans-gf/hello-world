@@ -9,7 +9,7 @@
 ;;;   -m, --model MODEL                              [ required ]
 ;;;   -t, --max-tokens MAX_TOKENS              2048
 ;;;   -r, --reasoning-effort REASONING_EFFORT  max
-;;;   -n, --max-tool-calls MAX_TOOL_CALLS      -1    [ inf: -1, off: 0 ]
+;;;   -n, --max-tool-calls MAX_TOOL_CALLS      -1    [ inf=-1 off=0 norm>0 ]
 ;;;   -h, --help
 
 (ns noon
@@ -52,7 +52,7 @@
                   ["-m" "--model MODEL" "[ required ]" :missing "Missing: --model"]
                   ["-t" "--max-tokens MAX_TOKENS" :default 2048 :parse-fn #(Long/parseLong %)]
                   ["-r" "--reasoning-effort REASONING_EFFORT" :default "max"]
-                  ["-n" "--max-tool-calls MAX_TOOL_CALLS" "[ inf: -1, off: 0 ]" :default -1 :parse-fn #(Long/parseLong %)]
+                  ["-n" "--max-tool-calls MAX_TOOL_CALLS" "[ inf=-1 off=0 norm>0 ]" :default -1 :parse-fn #(Long/parseLong %)]
                   ["-h" "--help"]])
 
 (defn parse-options! [args]
