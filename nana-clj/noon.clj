@@ -91,9 +91,9 @@
 
 (def run-tools {:run-bash-cmd (fn [{:keys [cmd]}]
                                 (let [cmd (->top "<<<" cmd)]
-                                  (run-confirm-tool-call! ">>> [ Enter ]"))
-                                (let [{:keys [out err]} (sh/sh "bash" "-lc" cmd)]
-                                  (->top ">>>" (str out err))))})
+                                  (run-confirm-tool-call! ">>> [ Enter ]")
+                                  (let [{:keys [out err]} (sh/sh "bash" "-lc" cmd)]
+                                    (->top ">>>" (str out err)))))})
 
 (defn run-tool-call [{:keys [id]
                       {:keys [name arguments]} :function}]
