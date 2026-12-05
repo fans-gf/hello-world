@@ -3,7 +3,7 @@
 ;;; Usage: clj [-J-Dorg.slf4j.simpleLogger.logFile=LOG_FILE] -M:[off|noon] -m noon [options]
 ;;; 
 ;;; Options:
-;;;   -a, --user-agent USER_AGENT                    [ default to empty ]
+;;;   -a, --user-agent USER_AGENT                    [ default empty ]
 ;;;   -b, --base-url BASE_URL                        [ required ]
 ;;;   -e, --api-key-env API_KEY_ENV                  [ required ]
 ;;;   -m, --model MODEL                              [ required ]
