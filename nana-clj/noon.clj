@@ -75,6 +75,8 @@
 
 (defonce client (.build (HttpClient/newBuilder)))
 
+(def total-usage-keys [:completes :caches :misses :reasonings :finals])
+
 ;;; agent
 
 (def instruction (str/join "\n" ["You are bash specialist."
@@ -127,8 +129,6 @@
         resp (.send client req handler)
         resp-body-str (.body resp)]
     (json/read-str (->debug "<<< %s" resp-body-str) :key-fn keyword)))
-
-(def total-usage-keys [:completes :caches :misses :reasonings :finals])
 
 (defn run-usage-complete [{:keys [prompt_tokens completion_tokens]
                            {cached :cached_tokens} :prompt_tokens_details
