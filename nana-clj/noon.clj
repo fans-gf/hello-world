@@ -24,7 +24,7 @@
 (def -ns- *ns*)
 
 (declare client cli-options ->debug ->defs! ->dop input instruction parse-options!
-         run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call run-usage-complete
+         run-agent-turn run-bash-cmd-schema run-chat-complete run-max-tool-calls! run-tool-call run-usage-complete
          tools ->top total-usage-keys ->trim)
 
 (declare user-agent base-url api-key-env model max-tokens reasoning-effort max-tool-calls)
@@ -102,6 +102,11 @@
      :tool_call_id id
      :content (function arguments-map)}))
 
+(defn run-max-tool-calls! [i]
+  (when (and (nat-int? max-tool-calls) (= max-tool-calls i))
+    (println "Max tool calls reached per turn, exit!")
+    (System/exit 2)))
+
 (defn run-chat-complete [messages]
   (let [uri (URI/create (str "https://" base-url "/v1/chat/completions"))
         auth-token (str "Bearer " (System/getenv api-key-env))
@@ -144,9 +149,7 @@
           total-usage (->top "<<<" (run-usage-complete usage total-usage))]
       (if (empty? tool_calls)
         (->dop \< content [messages total-usage])
-        (do (when (and (nat-int? max-tool-calls) (= max-tool-calls i))
-              (println "Max tool calls reached per turn, exit!")
-              (System/exit 2))
+        (do (run-max-tool-calls! i)
             (recur (into messages (mapv run-tool-call tool_calls)) total-usage (inc i)))))))
 
 ;;; main
