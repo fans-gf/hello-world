@@ -110,7 +110,7 @@
     (while (not (read-line)))))
 
 (defn run-max-tool-calls! [i]
-  (when (and (nat-int? max-tool-calls) (= max-tool-calls i))
+  (when (and (nat-int? max-tool-calls) (= i max-tool-calls))
     (println "Max tool calls reached per turn, exit!")
     (System/exit 2)))
 
