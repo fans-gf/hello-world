@@ -24,8 +24,8 @@
 (def -ns- *ns*)
 
 (declare client cli-options ->debug ->defs! ->dop input instruction parse-options!
-         run-agent-turn run-bash-cmd-schema run-chat-complete run-max-tool-calls! run-tool-call run-usage-complete
-         tools ->top total-usage-keys ->trim)
+         run-agent-turn run-bash-cmd-schema run-chat-complete run-max-tool-calls! run-tool-call run-tools run-usage-complete
+         ->top total-usage-keys ->trim)
 
 (declare user-agent base-url api-key-env model max-tokens reasoning-effort max-tool-calls)
 
@@ -73,12 +73,6 @@
         (System/exit 2)))
     (->defs! options)))
 
-(defonce client (.build (HttpClient/newBuilder)))
-
-(def total-usage-keys [:completes :caches :misses :reasonings :finals])
-
-;;; agent
-
 (def instruction (str/join "\n" ["You are bash specialist."
                                  "- Echo exactly the same back to simple greetings."
                                  "- Use `stdin stdout stderr` for non-complex tasks."
@@ -86,19 +80,25 @@
                                  "- Neither download nor install anything before consult with me for permission."
                                  "- Never `sudo` and never `rm` anyway."]))
 
+(def total-usage-keys [:completes :caches :misses :reasonings :finals])
+
+(defonce client (.build (HttpClient/newBuilder)))
+
+;;; rt
+
 (def run-bash-cmd-schema {:type "function"
                           :function {:name "run-bash-cmd"
                                      :parameters {:type "object"
                                                   :properties {:cmd {:type "string"}}
                                                   :required ["cmd"]}}})
 
-(def tools {:run-bash-cmd (fn [{:keys [cmd]}]
+(def run-tools {:run-bash-cmd (fn [{:keys [cmd]}]
                             (let [{:keys [out err]} (sh/sh "bash" "-lc" (->top ">>>" cmd))]
                               (->top "<<<" (str out err))))})
 
 (defn run-tool-call [{:keys [id]
                       {:keys [name arguments]} :function}]
-  (let [function ((keyword name) tools)
+  (let [function ((keyword name) run-tools)
         arguments-map (json/read-str arguments :key-fn keyword)]
     {:role "tool"
      :tool_call_id id
