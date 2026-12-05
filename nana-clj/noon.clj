@@ -3,14 +3,14 @@
 ;;; Usage: clj [-J-Dorg.slf4j.simpleLogger.logFile=LOG_FILE] -M:[off|noon] -m noon [options]
 ;;; 
 ;;; Options:
-;;;   -a, --user-agent USER_AGENT                    [ default empty ]
-;;;   -b, --base-url BASE_URL                        [ required ]
-;;;   -e, --api-key-env API_KEY_ENV                  [ required ]
-;;;   -m, --model MODEL                              [ required ]
+;;;   -a, --user-agent USER_AGENT                     [ default to empty ]
+;;;   -b, --base-url BASE_URL                         [ required ]
+;;;   -e, --api-key-env API_KEY_ENV                   [ required ]
+;;;   -m, --model MODEL                               [ required ]
 ;;;   -t, --max-tokens MAX_TOKENS              2048
 ;;;   -r, --reasoning-effort REASONING_EFFORT  max
-;;;   -n, --max-tool-calls MAX_TOOL_CALLS      -1    [ inf=-1 off=0 norm>0 ]
-;;;   -C, --confirm-tool-call                        [ Press Enter to confirm! ]
+;;;   -n, --max-tool-calls MAX_TOOL_CALLS      -1     [ inf=-1 off=0 norm>0 ]
+;;;   -C, --confirm-tool-call                  false  [ Press Enter to confirm! ]
 ;;;   -h, --help
 
 (ns noon
@@ -48,7 +48,7 @@
                   ["-t" "--max-tokens MAX_TOKENS" :default 2048 :parse-fn #(Long/parseLong %)]
                   ["-r" "--reasoning-effort REASONING_EFFORT" :default "max"]
                   ["-n" "--max-tool-calls MAX_TOOL_CALLS" "[ inf=-1 off=0 norm>0 ]" :default -1 :parse-fn #(Long/parseLong %)]
-                  ["-C" "--confirm-tool-call" "[ Press Enter to confirm! ]"]
+                  ["-C" "--confirm-tool-call" "[ Press Enter to confirm! ]" :default false]
                   ["-h" "--help"]])
 
 (defn parse-options! [args]
