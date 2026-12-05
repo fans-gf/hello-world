@@ -24,12 +24,13 @@
 
 (def -ns- *ns*)
 
-(declare client cli-options ->debug ->defs! ->dop input instruction parse-options!
-         run-agent-turn run-bash-cmd-schema run-chat-complete run-confirm-tool-call!
-         run-input-prompt run-max-tool-calls! run-tool-call run-tools run-usage-complete
-         ->top total-usage-keys ->trim)
+(declare ->debug ->defs! ->dop ->top ->trim)
 
+(declare client cli-options instruction parse-options! total-usage-keys)
 (declare user-agent base-url api-key-env model max-tokens reasoning-effort max-tool-calls confirm-tool-call)
+
+(declare run-agent-turn run-bash-cmd-schema run-chat-complete run-confirm-tool-call!
+         run-input-prompt run-max-tool-calls! run-tool-call run-tools run-usage-complete)
 
 ;;; util
 
