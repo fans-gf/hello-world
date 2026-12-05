@@ -3,12 +3,13 @@
 ;;; Usage: clj [-J-Dorg.slf4j.simpleLogger.logFile=LOG_FILE] -M:[off|noon] -m noon [options]
 ;;; 
 ;;; Options:
-;;;   -a, --user-agent USER_AGENT
+;;;   -a, --user-agent USER_AGENT                    [ default to empty ]
 ;;;   -b, --base-url BASE_URL                        [ required ]
 ;;;   -e, --api-key-env API_KEY_ENV                  [ required ]
 ;;;   -m, --model MODEL                              [ required ]
 ;;;   -t, --max-tokens MAX_TOKENS              2048
 ;;;   -r, --reasoning-effort REASONING_EFFORT  max
+;;;   -n, --max-tool-calls MAX_TOOL_CALLS      -1    [ inf: -1, off: 0 ]
 ;;;   -h, --help
 
 (ns noon
@@ -20,7 +21,10 @@
             [clojure.tools.cli :as cli]
             [clojure.tools.logging :as log]))
 
-(declare client cli-options ->debug ->dop input instruction options parse-options!
+(def -ns- *ns*)
+
+(declare client cli-options ->debug ->def-vars! ->dop input instruction parse-options!
+         user-agent base-url api-key-env model max-tokens reasoning-effort max-tool-calls
          run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call run-usage-complete
          tools ->top total-usage-keys ->trim)
 
@@ -30,6 +34,7 @@
 (defn ->top [ps ret] (doto (->trim ret) ((partial println ps))))
 (defn ->dop [ps item ret] (do (->> item ->trim (println ps)) ret))
 (defn ->debug [fmt ret] (->> ret ->trim (log/spyf :debug fmt)))
+(defn ->def-vars! [m] (doseq [[k v] m] (intern -ns- (-> k name symbol) v)))
 
 (defn input [ps]
   (print ps "")
@@ -40,20 +45,22 @@
 
 ;;; conf
 
-(def cli-options [["-a" "--user-agent USER_AGENT" :default ""]
+(def cli-options [["-a" "--user-agent USER_AGENT" "[ default to empty ]" :default ""]
                   ["-b" "--base-url BASE_URL" "[ required ]" :missing "Missing: --base-url"]
                   ["-e" "--api-key-env API_KEY_ENV" "[ required ]" :missing "Missing: --api-key-env"]
                   ["-m" "--model MODEL" "[ required ]" :missing "Missing: --model"]
-                  ["-t" "--max-tokens MAX_TOKENS" :default 2048 :parse-fn parse-long]
+                  ["-t" "--max-tokens MAX_TOKENS" :default 2048 :parse-fn #(Long/parseLong %)]
                   ["-r" "--reasoning-effort REASONING_EFFORT" :default "max"]
+                  ["-n" "--max-tool-calls MAX_TOOL_CALLS" "[ inf: -1, off: 0 ]" :default -1 :parse-fn #(Long/parseLong %)]
                   ["-h" "--help"]])
 
 (defn parse-options! [args]
   (let [{:keys [summary options errors]} (cli/parse-opts args cli-options)
-        help (str/join "\n" ["Run noon, the nano agent loop on chat completion endpoints.\n"
-                             "Usage: clj [-J-Dorg.slf4j.simpleLogger.logFile=LOG_FILE] -M:[off|noon] -m noon [options]\n"
-                             "Options:"
-                             summary])]
+        -name- (ns-name -ns-)
+        help (str (format "Run %s, the nano agent loop on chat completion endpoints.\n\n" -name-)
+                  (format "Usage: clj [-J-Dorg.slf4j.simpleLogger.logFile=LOG_FILE] -M:[off|%s] -m %s [options]\n\n" -name- -name-)
+                  "Options:\n"
+                  summary)]
     (when (:help options)
       (println help)
       (System/exit 0))
@@ -63,7 +70,7 @@
         (println)
         (println help)
         (System/exit 2)))
-    (def options options)))
+    (->def-vars! options)))
 
 (defonce client (.build (HttpClient/newBuilder)))
 
@@ -94,8 +101,7 @@
      :tool_call_id id
      :content (function arguments-map)}))
 
-(defn run-chat-complete [{:keys [user-agent base-url api-key-env model max-tokens reasoning-effort]}
-                         messages]
+(defn run-chat-complete [messages]
   (let [uri (URI/create (str "https://" base-url "/v1/chat/completions"))
         auth-token (str "Bearer " (System/getenv api-key-env))
         req-body {:model model
@@ -128,21 +134,25 @@
 
 (defn run-agent-turn [[messages total-usage] _]
   (loop [messages (conj messages {:role "user" :content (input \>)})
-         total-usage total-usage]
+         total-usage total-usage
+         i 0]
     (let [{:keys [usage]
-           [{:keys [message]}] :choices} (run-chat-complete options messages)
+           [{:keys [message]}] :choices} (run-chat-complete messages)
           messages (conj messages message)
           {:keys [content tool_calls]} message
           total-usage (->top "<<<" (run-usage-complete usage total-usage))]
       (if (empty? tool_calls)
         (->dop \< content [messages total-usage])
-        (recur (into messages (mapv run-tool-call tool_calls)) total-usage)))))
+        (do (when (and (nat-int? max-tool-calls) (= max-tool-calls i))
+              (println "Max tool calls reached per turn, exit!")
+              (System/exit 2))
+            (recur (into messages (mapv run-tool-call tool_calls)) total-usage (inc i)))))))
 
 ;;; main
 
 (defn -main [& args]
   (parse-options! args)
-  (println "[ Press ctrl-c to stop. ]")
+  (println "[ Press ctrl-c to stop! ]")
   (let [messages [{:role "system" :content instruction}]
         total-usage (zipmap total-usage-keys (repeat 0))]
     (reduce run-agent-turn [messages total-usage] (repeat \_))))
