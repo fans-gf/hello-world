@@ -23,10 +23,11 @@
 
 (def -ns- *ns*)
 
-(declare client cli-options ->debug ->def-vars! ->dop input instruction parse-options!
-         user-agent base-url api-key-env model max-tokens reasoning-effort max-tool-calls
+(declare client cli-options ->debug ->defs! ->dop input instruction parse-options!
          run-agent-turn run-bash-cmd-schema run-chat-complete run-tool-call run-usage-complete
          tools ->top total-usage-keys ->trim)
+
+(declare user-agent base-url api-key-env model max-tokens reasoning-effort max-tool-calls)
 
 ;;; util
 
@@ -34,7 +35,7 @@
 (defn ->top [ps ret] (doto (->trim ret) ((partial println ps))))
 (defn ->dop [ps item ret] (do (->> item ->trim (println ps)) ret))
 (defn ->debug [fmt ret] (->> ret ->trim (log/spyf :debug fmt)))
-(defn ->def-vars! [m] (doseq [[k v] m] (intern -ns- (-> k name symbol) v)))
+(defn ->defs! [m] (doseq [[k v] m] (intern -ns- (-> k name symbol) v)))
 
 (defn input [ps]
   (print ps "")
@@ -70,7 +71,7 @@
         (println)
         (println help)
         (System/exit 2)))
-    (->def-vars! options)))
+    (->defs! options)))
 
 (defonce client (.build (HttpClient/newBuilder)))
 
