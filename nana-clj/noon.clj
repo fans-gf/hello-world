@@ -10,6 +10,7 @@
 ;;;   -t, --max-tokens MAX_TOKENS              2048
 ;;;   -r, --reasoning-effort REASONING_EFFORT  max
 ;;;   -n, --max-tool-calls MAX_TOOL_CALLS      -1    [ inf=-1 off=0 norm>0 ]
+;;;   -C, --confirm-tool-call                        [ Press Enter to confirm! ]
 ;;;   -h, --help
 
 (ns noon
@@ -24,10 +25,11 @@
 (def -ns- *ns*)
 
 (declare client cli-options ->debug ->defs! ->dop input instruction parse-options!
-         run-agent-turn run-bash-cmd-schema run-chat-complete run-max-tool-calls! run-tool-call run-tools run-usage-complete
+         run-agent-turn run-bash-cmd-schema run-chat-complete run-confirm-tool-call!
+         run-input-prompt run-max-tool-calls! run-tool-call run-tools run-usage-complete
          ->top total-usage-keys ->trim)
 
-(declare user-agent base-url api-key-env model max-tokens reasoning-effort max-tool-calls)
+(declare user-agent base-url api-key-env model max-tokens reasoning-effort max-tool-calls confirm-tool-call)
 
 ;;; util
 
@@ -36,13 +38,6 @@
 (defn ->dop [ps item ret] (do (->> item ->trim (println ps)) ret))
 (defn ->debug [fmt ret] (->> ret ->trim (log/spyf :debug fmt)))
 (defn ->defs! [m] (doseq [[k v] m] (intern -ns- (-> k name symbol) v)))
-
-(defn input [ps]
-  (print ps "")
-  (flush)
-  (->> (repeatedly #(some-> (read-line) str/trim))
-       (drop-while empty?)
-       first))
 
 ;;; conf
 
@@ -53,6 +48,7 @@
                   ["-t" "--max-tokens MAX_TOKENS" :default 2048 :parse-fn #(Long/parseLong %)]
                   ["-r" "--reasoning-effort REASONING_EFFORT" :default "max"]
                   ["-n" "--max-tool-calls MAX_TOOL_CALLS" "[ inf=-1 off=0 norm>0 ]" :default -1 :parse-fn #(Long/parseLong %)]
+                  ["-C" "--confirm-tool-call" "[ Press Enter to confirm! ]"]
                   ["-h" "--help"]])
 
 (defn parse-options! [args]
@@ -93,8 +89,10 @@
                                                   :required ["cmd"]}}})
 
 (def run-tools {:run-bash-cmd (fn [{:keys [cmd]}]
-                            (let [{:keys [out err]} (sh/sh "bash" "-lc" (->top ">>>" cmd))]
-                              (->top "<<<" (str out err))))})
+                                (let [cmd (->top ">>>" cmd)]
+                                  (run-confirm-tool-call! ">>> [ Enter ]"))
+                                (let [{:keys [out err]} (sh/sh "bash" "-lc" cmd)]
+                                  (->top "<<<" (str out err))))})
 
 (defn run-tool-call [{:keys [id]
                       {:keys [name arguments]} :function}]
@@ -103,6 +101,14 @@
     {:role "tool"
      :tool_call_id id
      :content (function arguments-map)}))
+
+(defn run-confirm-tool-call! [ps]
+  (when confirm-tool-call
+    (print ps "")
+    (flush)
+    (->> (repeatedly read-line)
+         (drop-while nil?)
+         first)))
 
 (defn run-max-tool-calls! [i]
   (when (and (nat-int? max-tool-calls) (= max-tool-calls i))
@@ -138,8 +144,15 @@
         final (- completion_tokens reasoning)]
     (merge-with + total-usage (zipmap total-usage-keys [1 cached missed reasoning final]))))
 
+(defn run-input-prompt [ps]
+  (print ps "")
+  (flush)
+  (->> (repeatedly #(some-> (read-line) str/trim))
+       (drop-while empty?)
+       first))
+
 (defn run-agent-turn [[messages total-usage] _]
-  (loop [messages (conj messages {:role "user" :content (input \>)})
+  (loop [messages (conj messages {:role "user" :content (run-input-prompt \>)})
          total-usage total-usage
          i 0]
     (let [{:keys [usage]
