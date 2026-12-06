@@ -9,7 +9,7 @@
 ;;;   -m, --model MODEL                               [ required ]
 ;;;   -t, --max-tokens MAX_TOKENS              2048
 ;;;   -r, --reasoning-effort REASONING_EFFORT  max
-;;;   -n, --max-tool-calls MAX_TOOL_CALLS      -1     [ inf=-1 off=0 norm>0 ]
+;;;   -n, --max-tool-calls MAX_TOOL_CALLS      -1     [ inf<0 off=0 norm>0 ]
 ;;;   -C, --confirm-tool-call                  false  [ Press Enter to confirm! ]
 ;;;   -h, --help
 
@@ -48,7 +48,7 @@
                   ["-m" "--model MODEL" "[ required ]" :missing "Missing: --model"]
                   ["-t" "--max-tokens MAX_TOKENS" :default 2048 :parse-fn #(Long/parseLong %)]
                   ["-r" "--reasoning-effort REASONING_EFFORT" :default "max"]
-                  ["-n" "--max-tool-calls MAX_TOOL_CALLS" "[ inf=-1 off=0 norm>0 ]" :default -1 :parse-fn #(Long/parseLong %)]
+                  ["-n" "--max-tool-calls MAX_TOOL_CALLS" "[ inf<0 off=0 norm>0 ]" :default -1 :parse-fn #(Long/parseLong %)]
                   ["-C" "--confirm-tool-call" "[ Press Enter to confirm! ]" :default false]
                   ["-h" "--help"]])
 
