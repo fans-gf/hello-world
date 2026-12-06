@@ -30,7 +30,7 @@
 (declare user-agent base-url api-key-env model max-tokens reasoning-effort max-tool-calls confirm-tool-call)
 
 (declare run-agent-turn run-bash-cmd-schema run-chat-complete run-confirm-tool-call
-         run-input-prompt run-max-tool-calls! run-tool-call run-tools run-usage-complete)
+         run-input-prompt run-max-tool-calls run-tool-call run-tools run-usage-complete)
 
 ;;; util
 
@@ -109,7 +109,7 @@
     (flush)
     (while (not (read-line)))))
 
-(defn run-max-tool-calls! [i]
+(defn run-max-tool-calls [i]
   (when (and (nat-int? max-tool-calls) (= i max-tool-calls))
     (println "Max tool calls reached per turn, exit!")
     (System/exit 2)))
@@ -161,7 +161,7 @@
           total-usage (->top "<<<" (run-usage-complete usage total-usage))]
       (if (empty? tool_calls)
         (->dop \< content [messages total-usage])
-        (do (run-max-tool-calls! i)
+        (do (run-max-tool-calls i)
             (recur (into messages (mapv run-tool-call tool_calls)) total-usage (inc i)))))))
 
 ;;; main
