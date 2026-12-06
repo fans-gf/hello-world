@@ -29,7 +29,7 @@
 (declare client cli-options instruction parse-options! total-usage-keys)
 (declare user-agent base-url api-key-env model max-tokens reasoning-effort max-tool-calls confirm-tool-call)
 
-(declare run-agent-turn run-bash-cmd-schema run-chat-complete run-confirm-tool-call!
+(declare run-agent-turn run-bash-cmd-schema run-chat-complete run-confirm-tool-call
          run-input-prompt run-max-tool-calls! run-tool-call run-tools run-usage-complete)
 
 ;;; util
@@ -91,7 +91,7 @@
 
 (def run-tools {:run-bash-cmd (fn [{:keys [cmd]}]
                                 (let [cmd (->top "<<<" cmd)]
-                                  (run-confirm-tool-call! ">>> [ Enter ]")
+                                  (run-confirm-tool-call ">>> [ Enter ]")
                                   (let [{:keys [out err]} (sh/sh "bash" "-lc" cmd)]
                                     (->top ">>>" (str out err)))))})
 
@@ -103,7 +103,7 @@
      :tool_call_id id
      :content (function arguments-map)}))
 
-(defn run-confirm-tool-call! [ps]
+(defn run-confirm-tool-call [ps]
   (when confirm-tool-call
     (print ps "")
     (flush)
