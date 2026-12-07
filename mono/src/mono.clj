@@ -1,5 +1,5 @@
 ;;; Mono, the nano agent loop on chat completions endpoints.
-;;; Usage: clj -M -m mono BASE_URL API_KEY_ENV MODEL MAX_TOOL_CALLS
+;;; Usage: clj -M -m mono BASE_URL API_KEY_ENV MODEL MAX_TOOL_CALLS[inf<0|off=0|norm>0]
 
 (ns mono
   (:import [java.net URI]
