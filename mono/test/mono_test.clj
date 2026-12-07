@@ -87,7 +87,11 @@
                  (try (mono/run-agent-turn (assoc base-args 3 limit) [] \_)
                       nil
                       (catch clojure.lang.ExceptionInfo e (ex-data e)))))
-          (is (= expected-runs @runs)))))))
+          (is (= expected-runs @runs))))))
+
+  (testing "system exit test"
+    (let [{:keys [exit]} (sh/sh "bash" "-lc" "clj -M -e \"(require 'mono) (mono/run-max-tool-calls [nil nil nil \"0\"] 0)")]
+      (is (= 2 exit)))))
 
 (deftest main-test
   (let [turns (atom 0)]
