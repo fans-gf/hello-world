@@ -25,13 +25,13 @@
      :tool_call_id id
      :content (function arguments-map)}))
 
-(defn run-max-tool-calls [{:keys [max-tool-calls]} i]
+(defn run-max-tool-calls [[_ _ _ max-tool-calls] i]
   (when (and (nat-int? max-tool-calls) (= i max-tool-calls))
     (System/exit 2)))
 
 (defonce client (.build (HttpClient/newBuilder)))
 
-(defn run-chat-complete [{:keys [base-url api-key-env model]} messages]
+(defn run-chat-complete [[base-url api-key-env model _] messages]
   (let [uri (URI/create (str "https://" base-url "/v1/chat/completions"))
         auth-token (str "Bearer " (System/getenv api-key-env))
         req-body {:model model
@@ -58,26 +58,19 @@
   (println "<" content)
   messages)
 
-(defn run-agent-turn [config messages _]
+(defn run-agent-turn [args messages _]
   (loop [messages (conj messages {:role "user" :content (input)})
          i 0]
-    (let [{[{:keys [message]}] :choices} (run-chat-complete config messages)
+    (let [{[{:keys [message]}] :choices} (run-chat-complete args messages)
           messages (conj messages message)
           {:keys [content tool_calls]} message]
       (if (empty? tool_calls)
         (output content messages)
-        (do (run-max-tool-calls config i)
+        (do (run-max-tool-calls args i)
             (recur (into messages (mapv run-tool-call tool_calls))
                    (inc i)))))))
 
-(defn parse-config [[base-url api-key-env model max-tool-calls]]
-  {:base-url base-url
-   :api-key-env api-key-env
-   :model model
-   :max-tool-calls (Long/parseLong max-tool-calls)})
-
 (defn -main [& args]
-  (let [config (parse-config args)]
-    (reduce (partial run-agent-turn config)
-            [{:role "system" :content "Your are bash specialist."}]
-            (repeat \_))))
+  (reduce (partial run-agent-turn args)
+          [{:role "system" :content "Your are bash specialist."}]
+          (repeat \_)))
