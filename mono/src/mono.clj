@@ -54,6 +54,10 @@
   (flush)
   (read-line))
 
+(defn output [content messages]
+  (printf "< %s\n" content)
+  messages)
+
 (defn run-agent-turn [config messages _]
   (loop [messages (conj messages {:role "user" :content (input)})
          i 0]
@@ -61,8 +65,7 @@
           messages (conj messages message)
           {:keys [content tool_calls]} message]
       (if (empty? tool_calls)
-        (do (printf "< %s\n" content)
-            messages)
+        (output content messages)
         (do (run-max-tool-calls config i)
             (recur (into messages (mapv run-tool-call tool_calls))
                    (inc i)))))))
