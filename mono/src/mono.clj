@@ -55,7 +55,7 @@
   (read-line))
 
 (defn output [content messages]
-  (printf "< %s\n" content)
+  (println "<" content)
   messages)
 
 (defn run-agent-turn [config messages _]
