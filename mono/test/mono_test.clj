@@ -1,3 +1,5 @@
+;;; Usage: clj -M:test
+
 (ns mono-test
   (:require [clojure.test :refer [deftest is testing]]
             [clojure.data.json :as json]
