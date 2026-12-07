@@ -61,9 +61,11 @@
           messages (conj messages message)
           {:keys [content tool_calls]} message]
       (if (empty? tool_calls)
-        (do (printf "< %s\n" content) messages)
-        (do (run-max-tool-calls config i) (recur (into messages (mapv run-tool-call tool_calls))
-                                                 (inc i)))))))
+        (do (printf "< %s\n" content)
+            messages)
+        (do (run-max-tool-calls config i)
+            (recur (into messages (mapv run-tool-call tool_calls))
+                   (inc i)))))))
 
 (defn parse-config [[base-url api-key-env model max-tool-calls]]
   {:base-url base-url
@@ -73,4 +75,6 @@
 
 (defn -main [& args]
   (let [config (parse-config args)]
-    (reduce (partial run-agent-turn config) [{:role "system" :content "Your are bash specialist."}] (repeat \_))))
+    (reduce (partial run-agent-turn config)
+            [{:role "system" :content "Your are bash specialist."}]
+            (repeat \_))))
