@@ -61,8 +61,5 @@
         (output content messages)
         (recur (into messages (mapv run-tool-call tool_calls)))))))
 
-(defn run-agent [args _]
-  (reduce (partial run-agent-turn args) [instruction] _))
-
 (defn -main [& args]
-  (run-agent args (repeat \_)))
+  (reduce (partial run-agent-turn args) [instruction] (repeat \_)))
