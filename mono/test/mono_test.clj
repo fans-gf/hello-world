@@ -55,12 +55,7 @@
   (is (= ["< hi\n" [{:role "assistant" :content "hi"}]]
          (let [res (atom nil)]
            [(with-out-str (reset! res (mono/output "hi" [{:role "assistant" :content "hi"}])))
-            @res])))
-
-  (testing "system exit test"
-    (let [{:keys [exit]}
-          (sh/sh "bash" "-lc" "clj -M -e \"(require 'mono) (mono/run-chat-complete [[nil \"NOT_A_ENV\" nil nil] nil])")]
-      (is (= 2 exit)))))
+            @res]))))
 
 (deftest agent-turn-and-limits-test
   (testing "direct reply without tool calls"
