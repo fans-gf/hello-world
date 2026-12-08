@@ -29,8 +29,7 @@
 
 (defn run-chat-complete [[base-url api-key-env model] messages]
   (let [api-key (System/getenv api-key-env)]
-    (when (nil? api-key)
-      (System/exit 2))
+    (when (nil? api-key) (System/exit 2))
     (let [req-body {:model model
                     :tools [run-bash-cmd-schema]
                     :messages messages}
