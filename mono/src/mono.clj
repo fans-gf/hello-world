@@ -59,7 +59,8 @@
         (output content messages)
         (recur (into messages (mapv run-tool-call tool_calls)))))))
 
+(defn run-agent [args _]
+  (reduce (partial run-agent-turn args) [{:role "system" :content "Your are bash specialist."}] _))
+
 (defn -main [& args]
-  (reduce (partial run-agent-turn args)
-          [{:role "system" :content "Your are bash specialist."}]
-          (repeat \_)))
+  (run-agent args (repeat \_)))
