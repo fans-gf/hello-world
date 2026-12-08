@@ -31,20 +31,16 @@
   (let [api-key (System/getenv api-key-env)]
     (when (nil? api-key)
       (System/exit 2))
-    (let [uri (URI/create (str "https://" base-url "/v1/chat/completions"))
-          auth-token (str "Bearer " api-key)
-          req-body {:model model
+    (let [req-body {:model model
                     :tools [run-bash-cmd-schema]
                     :messages messages}
           req-body-str (json/write-str req-body :escape-slash false)
-          publisher (HttpRequest$BodyPublishers/ofString req-body-str)
-          req (-> (HttpRequest/newBuilder uri)
-                  (.header "Authorization" auth-token)
+          req (-> (HttpRequest/newBuilder (URI/create (str "https://" base-url "/v1/chat/completions")))
+                  (.header "Authorization" (str "Bearer " api-key))
                   (.header "Content-Type" "application/json")
-                  (.POST publisher)
+                  (.POST (HttpRequest$BodyPublishers/ofString req-body-str))
                   (.build))
-          handler (HttpResponse$BodyHandlers/ofString)
-          resp (.send client req handler)
+          resp (.send client req (HttpResponse$BodyHandlers/ofString))
           resp-body-str (.body resp)]
       (json/read-str resp-body-str :key-fn keyword))))
 
