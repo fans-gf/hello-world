@@ -70,36 +70,13 @@
         (is (= "< 4\n" (with-out-str (reset! history (mono/run-agent-turn base-args [] \_)))))
         (is (= [{:role "user" :content "2+2"} {:role "assistant" :content "4"}] @history)))))
 
-  (testing "inf (< 0): allows unbounded tool rounds"
+  (testing "allows unbounded tool rounds"
     (let [n (atom 0)]
       (with-redefs [mono/input (constantly "go")
                     mono/run-tool-call (fn [tc] {:role "tool" :tool_call_id (:id tc) :content "ok"})
                     mono/run-chat-complete (fn [_ _] (if (<= (swap! n inc) 3) (tool-msg "c" "true") (text-msg "done")))]
         (is (= "< done\n" (with-out-str (mono/run-agent-turn (assoc base-args 3 "-1") [] \_))))
-        (is (= 4 @n)))))
-
-  (testing "off (= 0) and norm (> 0): halts at exact round limit"
-    (doseq [[limit expected-runs] [["0" 0] ["2" 2]]]
-      (let [runs (atom 0)]
-        (with-redefs [mono/input (constantly "loop")
-                      mono/run-max-tool-calls (fn [[_ _ _ max-calls] i]
-                                                (let [max-calls (Long/parseLong max-calls)]
-                                                  (when (and (nat-int? max-calls) (= i max-calls))
-                                                    (throw (ex-info "exit-2" {:i i})))))
-                      mono/run-tool-call (fn [tc] (swap! runs inc) {:role "tool" :tool_call_id (:id tc) :content "ok"})
-                      mono/run-chat-complete (fn [_ _] (tool-msg "c" "true"))]
-          (is (= {:i (Long/parseLong limit)}
-                 (try (mono/run-agent-turn (assoc base-args 3 limit) [] \_)
-                      nil
-                      (catch clojure.lang.ExceptionInfo e (ex-data e)))))
-          (is (= expected-runs @runs))))))
-
-  (testing "system exit test"
-    (doseq [[max-tool-calls i] [[\_ 0] ["0" 0] ["3" 3]]]
-      (let [{:keys [exit]}
-            (sh/sh "bash" "-lc"
-                   (format "clj -M -e \"(require 'mono) (mono/run-max-tool-calls [nil nil nil \"%s\"] %d)" max-tool-calls i))]
-        (is (= 2 exit))))))
+        (is (= 4 @n))))))
 
 (deftest main-test
   (let [turns (atom 0)]

@@ -1,5 +1,5 @@
 ;;; Mono, the nano agent loop on chat completions endpoints.
-;;; Usage: clj -M -m mono BASE_URL API_KEY_ENV MODEL MAX_TOOL_CALLS[inf<0|off=0|norm>0]
+;;; Usage: clj -M -m mono BASE_URL API_KEY_ENV MODEL
 
 (ns mono
   (:import [java.net URI]
@@ -24,11 +24,6 @@
     {:role "tool"
      :tool_call_id id
      :content (function arguments-map)}))
-
-(defn run-max-tool-calls [[_ _ _ max-tool-calls] i]
-  (let [max-tool-calls (parse-long max-tool-calls)]
-    (when (or (nil? max-tool-calls) (and (nat-int? max-tool-calls) (= i max-tool-calls)))
-      (System/exit 2))))
 
 (defonce client (.build (HttpClient/newBuilder)))
 
@@ -63,16 +58,13 @@
   messages)
 
 (defn run-agent-turn [args messages _]
-  (loop [messages (conj messages {:role "user" :content (input)})
-         i 0]
+  (loop [messages (conj messages {:role "user" :content (input)})]
     (let [{[{:keys [message]}] :choices} (run-chat-complete args messages)
           messages (conj messages message)
           {:keys [content tool_calls]} message]
       (if (empty? tool_calls)
         (output content messages)
-        (do (run-max-tool-calls args i)
-            (recur (into messages (mapv run-tool-call tool_calls))
-                   (inc i)))))))
+        (recur (into messages (mapv run-tool-call tool_calls)))))))
 
 (defn -main [& args]
   (reduce (partial run-agent-turn args)
