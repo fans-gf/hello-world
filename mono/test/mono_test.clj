@@ -74,12 +74,8 @@
         (is (= 4 @n))))))
 
 (deftest main-test
-  (let [turns (atom 0)
-        run-agent mono/run-agent]
-    (with-redefs [mono/run-agent
-                  (fn [args _]
-                    (run-agent args [\_ \_]))
-                  mono/run-agent-turn
+  (let [turns (atom 0)]
+    (with-redefs [mono/run-agent-turn
                   (fn [args msgs _]
                     (is (= ["example.com" "KEY" "m" "-1"] args))
                     (let [next-msgs (conj msgs {:role "assistant" :content (str (swap! turns inc))})]
