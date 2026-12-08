@@ -7,6 +7,8 @@
   (:require [clojure.data.json :as json]
             [clojure.java.shell :as sh]))
 
+(def instruction {:role "system" :content "You are bash specialist."})
+
 (def run-bash-cmd-schema {:type "function"
                           :function {:name "run-bash-cmd"
                                      :parameters {:type "object"
@@ -60,7 +62,7 @@
         (recur (into messages (mapv run-tool-call tool_calls)))))))
 
 (defn run-agent [args _]
-  (reduce (partial run-agent-turn args) [{:role "system" :content "Your are bash specialist."}] _))
+  (reduce (partial run-agent-turn args) [instruction] _))
 
 (defn -main [& args]
   (run-agent args (repeat \_)))
