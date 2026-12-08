@@ -33,22 +33,25 @@
 (defonce client (.build (HttpClient/newBuilder)))
 
 (defn run-chat-complete [[base-url api-key-env model _] messages]
-  (let [uri (URI/create (str "https://" base-url "/v1/chat/completions"))
-        auth-token (str "Bearer " (System/getenv api-key-env))
-        req-body {:model model
-                  :tools [run-bash-cmd-schema]
-                  :messages messages}
-        req-body-str (json/write-str req-body :escape-slash false)
-        publisher (HttpRequest$BodyPublishers/ofString req-body-str)
-        req (-> (HttpRequest/newBuilder uri)
-                (.header "Authorization" auth-token)
-                (.header "Content-Type" "application/json")
-                (.POST publisher)
-                (.build))
-        handler (HttpResponse$BodyHandlers/ofString)
-        resp (.send client req handler)
-        resp-body-str (.body resp)]
-    (json/read-str resp-body-str :key-fn keyword)))
+  (let [api-key (System/getenv api-key-env)]
+    (when (nil? api-key)
+      (System/exit 2))
+    (let [uri (URI/create (str "https://" base-url "/v1/chat/completions"))
+          auth-token (str "Bearer " api-key)
+          req-body {:model model
+                    :tools [run-bash-cmd-schema]
+                    :messages messages}
+          req-body-str (json/write-str req-body :escape-slash false)
+          publisher (HttpRequest$BodyPublishers/ofString req-body-str)
+          req (-> (HttpRequest/newBuilder uri)
+                  (.header "Authorization" auth-token)
+                  (.header "Content-Type" "application/json")
+                  (.POST publisher)
+                  (.build))
+          handler (HttpResponse$BodyHandlers/ofString)
+          resp (.send client req handler)
+          resp-body-str (.body resp)]
+      (json/read-str resp-body-str :key-fn keyword))))
 
 (defn input []
   (print "> ")
