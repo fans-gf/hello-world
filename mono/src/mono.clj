@@ -27,7 +27,7 @@
 
 (defonce client (.build (HttpClient/newBuilder)))
 
-(defn run-chat-complete [[base-url api-key-env model _] messages]
+(defn run-chat-complete [[base-url api-key-env model] messages]
   (let [api-key (System/getenv api-key-env)]
     (when (nil? api-key)
       (System/exit 2))
