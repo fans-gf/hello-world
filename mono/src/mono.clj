@@ -26,8 +26,8 @@
      :content (function arguments-map)}))
 
 (defn run-max-tool-calls [[_ _ _ max-tool-calls] i]
-  (let [max-tool-calls (Long/parseLong max-tool-calls)]
-    (when (and (nat-int? max-tool-calls) (= i max-tool-calls))
+  (let [max-tool-calls (parse-long max-tool-calls)]
+    (when (or (nil? max-tool-calls) (and (nat-int? max-tool-calls) (= i max-tool-calls)))
       (System/exit 2))))
 
 (defonce client (.build (HttpClient/newBuilder)))
