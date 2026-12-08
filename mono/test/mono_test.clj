@@ -90,8 +90,11 @@
           (is (= expected-runs @runs))))))
 
   (testing "system exit test"
-    (let [{:keys [exit]} (sh/sh "bash" "-lc" "clj -M -e \"(require 'mono) (mono/run-max-tool-calls [nil nil nil \"0\"] 0)")]
-      (is (= 2 exit)))))
+    (doseq [[max-tool-calls i] [["0" 0] [\_ 0]]]
+      (let [{:keys [exit]}
+            (sh/sh "bash" "-lc"
+                   (format "clj -M -e \"(require 'mono) (mono/run-max-tool-calls [nil nil nil \"%s\"] %d)" max-tool-calls i))]
+        (is (= 2 exit))))))
 
 (deftest main-test
   (let [turns (atom 0)]
