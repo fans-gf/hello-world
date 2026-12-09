@@ -28,7 +28,7 @@
      :tool_call_id id
      :content (function arguments-map)}))
 
-(defn create [model messages]
+(defn build-req-body [model messages]
   {:model model
    :tools tools
    :messages messages})
@@ -36,11 +36,11 @@
 (defonce client (.build (HttpClient/newBuilder)))
 
 (defn run-chat-complete [[url req-headers-extra model] messages]
-  (let [req-body (create model messages)
+  (let [req-body (build-req-body model messages)
         req-body-str (json/write-str req-body :escape-slash false)
         publisher (HttpRequest$BodyPublishers/ofString req-body-str)
         builder (-> url
-                    URI/create
+                    URI/build-req-body
                     HttpRequest/newBuilder)
         req (-> (reduce-kv HttpRequest$Builder/.header builder req-headers-extra)
                 (.POST publisher)
