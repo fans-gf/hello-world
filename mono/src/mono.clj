@@ -5,10 +5,16 @@
   (:import [java.net URI]
            [java.net.http HttpClient HttpRequest HttpRequest$BodyPublishers HttpRequest$Builder HttpResponse$BodyHandlers])
   (:require [clojure.data.json :as json]
-            [clojure.java.shell :as sh]))
+            [clojure.java.shell :as sh]
+            [clojure.string :as str]))
 
 (def instruction {:role "system"
-                  :content "You are bash specialist."})
+                  :content (str/join "\n" ["You are bash specialist"
+                                           "- Echo exactly the same back to simple greetings."
+                                           "- Use `stdin stdout stderr` for non-complex tasks."
+                                           "- Your default workspace is not the `CWD` but `/tmp`."
+                                           "- Neither download nor install anything before consult with me for permission."
+                                           "- Never `sudo` and never `rm` anyway."])})
 
 (def tools [{:type "function"
              :function {:name "run-bash-cmd"
@@ -16,9 +22,22 @@
                                      :properties {:cmd {:type "string"}}
                                      :required ["cmd"]}}}])
 
+(defn before [cmd]
+  (println "<<<" cmd)
+  (print "> [ Enter ] ")
+  (flush)
+  (read-line)
+  cmd)
+
+(defn after [res]
+  (doto res ((partial println ">>>"))))
+
 (def run-tools {:run-bash-cmd (fn [{:keys [cmd]}]
-                                (let [{:keys [out err]} (sh/sh "bash" "-lc" cmd)]
-                                  (str out err)))})
+                                (let [{:keys [out err]} (->> cmd
+                                                             before
+                                                             (sh/sh "bash" "-lc"))]
+                                  (-> (str out err)
+                                      after)))})
 
 (defn run-tool-call [{:keys [id]
                       {:keys [name arguments]} :function}]
