@@ -42,7 +42,8 @@
         req (-> (reduce-kv HttpRequest$Builder/.header builder req-headers-extra)
                 (.POST publisher)
                 (.build))
-        resp (.send client req (HttpResponse$BodyHandlers/ofString))
+        handler (HttpResponse$BodyHandlers/ofString)
+        resp (.send client req handler)
         resp-body-str (.body resp)]
     (json/read-str resp-body-str :key-fn keyword)))
 
