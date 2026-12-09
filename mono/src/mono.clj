@@ -56,9 +56,9 @@
   {:role "user"
    :content (read-line)})
 
-(defn output [content messages]
+(defn output [content _]
   (println "<" content)
-  messages)
+  _)
 
 (defn run-agent-turn [config messages _]
   (loop [messages (conj messages (input))]
