@@ -74,7 +74,9 @@
 
 (defn build-config [[base-url api-key-env _]]
   [(str "https://" base-url "/v1/chat/completions")
-   {"Authorization" (str "Bearer " (System/getenv api-key-env))
+   {"Authorization" (->> api-key-env
+                         System/getenv
+                         (str "Bearer "))
     "Content-Type" "application/json"}
    _])
 
