@@ -35,10 +35,10 @@
                   :tools tools
                   :messages messages}
         req-body-str (json/write-str req-body :escape-slash false)
+        publisher (HttpRequest$BodyPublishers/ofString req-body-str)
         builder (-> url
                     URI/create
                     HttpRequest/newBuilder)
-        publisher (HttpRequest$BodyPublishers/ofString req-body-str)
         req (-> (reduce-kv HttpRequest$Builder/.header builder req-headers-extra)
                 (.POST publisher)
                 (.build))
