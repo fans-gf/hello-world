@@ -20,13 +20,25 @@
 (defn text-msg [content]
   {:choices [{:message {:role "assistant" :content content}}]})
 
-(deftest pure-helpers-test
-  (testing "tool schema and bash runner"
+(deftest tools-and-hooks-test
+  (testing "tool schema, before/after hooks, and bash runner"
     (is (= ["run-bash-cmd" ["cmd"]]
            [(get-in mono/tools [0 :function :name])
             (get-in mono/tools [0 :function :parameters :required])]))
 
-    (with-redefs [sh/sh (fn [& args]
+    (let [res (atom nil)]
+      (is (= ["<<< ls\n> [ Enter ] " "ls"]
+             [(with-out-str (with-in-str "\n" (reset! res (mono/before "ls"))))
+              @res])))
+
+    (let [res (atom nil)]
+      (is (= [">>> ok\n" "ok"]
+             [(with-out-str (reset! res (mono/after "ok")))
+              @res])))
+
+    (with-redefs [mono/before identity
+                  mono/after identity
+                  sh/sh (fn [& args]
                           (is (= ["bash" "-lc" "echo hi"] args))
                           {:out "out\n" :err "err"})]
       (is (= "out\nerr" ((:run-bash-cmd mono/run-tools) {:cmd "echo hi"}))))
@@ -35,12 +47,11 @@
       (is (= {:role "tool" :tool_call_id "c1" :content "ran:ls"}
              (mono/run-tool-call {:id "c1" :function {:name "run-bash-cmd" :arguments "{\"cmd\":\"ls\"}"}})))))
 
-  (testing "build-req-body structures model, tools, and messages"
+  (testing "build-req-body and build-config"
     (let [msgs [{:role "user" :content "Hi"}]]
       (is (= {:model "gpt-test" :tools mono/tools :messages msgs}
-             (mono/build-req-body "gpt-test" msgs)))))
+             (mono/build-req-body "gpt-test" msgs))))
 
-  (testing "build-config builds [url headers model] from CLI args"
     (let [[url headers model] (mono/build-config ["example.com" "PATH" "gpt-test"])]
       (is (= (first test-config) url))
       (is (= "application/json" (headers "Content-Type")))
@@ -102,7 +113,7 @@
                 {:role "assistant" :content "2"}]
                (mono/run-agent test-config))))))
 
-  (testing "-main parses args and delegates to run-agent"
+  (testing "-main builds config and delegates to run-agent"
     (with-redefs [mono/run-agent (fn [cfg] {:started-with cfg})]
       (let [res (mono/-main "example.com" "PATH" "gpt-test")]
         (is (= (first test-config) (first (:started-with res))))
