@@ -6,7 +6,10 @@
             [clojure.java.shell :as sh]
             [mono]))
 
-(def base-args ["example.com" "PATH" "gpt-test" "5"])
+(def test-config
+  ["https://example.com"
+   {"Authorization" "Bearer secret" "Content-Type" "application/json"}
+   "gpt-test"])
 
 (defn tool-msg [id cmd]
   {:choices [{:message {:role "assistant"
@@ -17,70 +20,85 @@
 (defn text-msg [content]
   {:choices [{:message {:role "assistant" :content content}}]})
 
-(deftest tools-and-schema-test
-  (is (= ["run-bash-cmd" ["cmd"]]
-         [(get-in mono/run-bash-cmd-schema [:function :name])
-          (get-in mono/run-bash-cmd-schema [:function :parameters :required])]))
+(deftest tools-and-parse-args-test
+  (testing "tool schema and bash runner"
+    (is (= ["run-bash-cmd" ["cmd"]]
+           [(get-in mono/tools [0 :function :name])
+            (get-in mono/tools [0 :function :parameters :required])]))
 
-  (with-redefs [sh/sh (fn [& args]
-                        (is (= ["bash" "-lc" "echo hi"] args))
-                        {:out "out\n" :err "err"})]
-    (is (= "out\nerr" ((:run-bash-cmd mono/tools) {:cmd "echo hi"}))))
+    (with-redefs [sh/sh (fn [& args]
+                          (is (= ["bash" "-lc" "echo hi"] args))
+                          {:out "out\n" :err "err"})]
+      (is (= "out\nerr" ((:run-bash-cmd mono/run-tools) {:cmd "echo hi"}))))
 
-  (with-redefs [mono/tools {:run-bash-cmd #(str "ran:" (:cmd %))}]
-    (is (= {:role "tool" :tool_call_id "c1" :content "ran:ls"}
-           (mono/run-tool-call {:id "c1" :function {:name "run-bash-cmd" :arguments "{\"cmd\":\"ls\"}"}})))))
+    (with-redefs [mono/run-tools {:run-bash-cmd #(str "ran:" (:cmd %))}]
+      (is (= {:role "tool" :tool_call_id "c1" :content "ran:ls"}
+             (mono/run-tool-call {:id "c1" :function {:name "run-bash-cmd" :arguments "{\"cmd\":\"ls\"}"}})))))
+
+  (testing "parse-args builds [url headers model] from CLI args"
+    (let [[url headers model] (mono/parse-args ["example.com" "PATH" "gpt-test"])]
+      (is (= (str "https://" "example.com" "/v1/chat/completions") url))
+      (is (= "application/json" (headers "Content-Type")))
+      (is (some? (re-find #"^Bearer " (headers "Authorization"))))
+      (is (= "gpt-test" model)))))
 
 (deftest http-and-io-test
-  (let [req* (atom nil)
-        client (proxy [java.net.http.HttpClient] []
-                 (send [req _]
-                   (reset! req* req)
-                   (reify java.net.http.HttpResponse
-                     (body [_] (json/write-str (text-msg "Done"))))))]
-    (with-redefs [mono/client client]
-      (is (= "Done" (get-in (mono/run-chat-complete base-args [{:role "user" :content "Hi"}])
-                            [:choices 0 :message :content])))
-      (is (= (str "https://" (first base-args) "/v1/chat/completions")
-             (str (.uri ^java.net.http.HttpRequest @req*))))
-      (is (= "POST" (.method ^java.net.http.HttpRequest @req*)))
-      (is (= ["application/json"] (.allValues (.headers ^java.net.http.HttpRequest @req*) "Content-Type")))
-      (is (some? (first (.allValues (.headers ^java.net.http.HttpRequest @req*) "Authorization"))))))
+  (testing "run-chat-complete sends POST with custom headers and parses JSON"
+    (let [req* (atom nil)
+          client (proxy [java.net.http.HttpClient] []
+                   (send [req _]
+                     (reset! req* req)
+                     (reify java.net.http.HttpResponse
+                       (body [_] (json/write-str (text-msg "Done"))))))]
+      (with-redefs [mono/client client]
+        (is (= "Done" (get-in (mono/run-chat-complete test-config [{:role "user" :content "Hi"}])
+                              [:choices 0 :message :content])))
+        (is (= (first test-config) (str (.uri ^java.net.http.HttpRequest @req*))))
+        (is (= "POST" (.method ^java.net.http.HttpRequest @req*)))
+        (is (= ["Bearer secret"] (.allValues (.headers ^java.net.http.HttpRequest @req*) "Authorization")))
+        (is (= ["application/json"] (.allValues (.headers ^java.net.http.HttpRequest @req*) "Content-Type"))))))
 
-  (is (= ["> " "cmd"]
-         (let [res (atom nil)]
-           [(with-out-str (with-in-str "cmd\n" (reset! res (mono/input))))
-            @res])))
+  (testing "input and output"
+    (is (= ["> " {:role "user" :content "cmd"}]
+           (let [res (atom nil)]
+             [(with-out-str (with-in-str "cmd\n" (reset! res (mono/input))))
+              @res])))
 
-  (is (= ["< hi\n" [{:role "assistant" :content "hi"}]]
-         (let [res (atom nil)]
-           [(with-out-str (reset! res (mono/output "hi" [{:role "assistant" :content "hi"}])))
-            @res]))))
+    (is (= ["< hi\n" [{:role "assistant" :content "hi"}]]
+           (let [res (atom nil)]
+             [(with-out-str (reset! res (mono/output "hi" [{:role "assistant" :content "hi"}])))
+              @res])))))
 
-(deftest agent-turn-and-limits-test
-  (testing "direct reply without tool calls"
-    (with-redefs [mono/input (constantly "2+2")
+(deftest agent-loop-and-main-test
+  (testing "single turn without tool calls"
+    (with-redefs [mono/input (constantly {:role "user" :content "2+2"})
                   mono/run-chat-complete (fn [_ _] (text-msg "4"))]
       (let [history (atom nil)]
-        (is (= "< 4\n" (with-out-str (reset! history (mono/run-agent-turn base-args [] \_)))))
+        (is (= "< 4\n" (with-out-str (reset! history (mono/run-agent-turn test-config [] \_)))))
         (is (= [{:role "user" :content "2+2"} {:role "assistant" :content "4"}] @history)))))
 
-  (testing "allows unbounded tool rounds"
+  (testing "multi-step tool loop until final text reply"
     (let [n (atom 0)]
-      (with-redefs [mono/input (constantly "go")
+      (with-redefs [mono/input (constantly {:role "user" :content "go"})
                     mono/run-tool-call (fn [tc] {:role "tool" :tool_call_id (:id tc) :content "ok"})
-                    mono/run-chat-complete (fn [_ _] (if (<= (swap! n inc) 3) (tool-msg "c" "true") (text-msg "done")))]
-        (is (= "< done\n" (with-out-str (mono/run-agent-turn (assoc base-args 3 "-1") [] \_))))
-        (is (= 4 @n))))))
+                    mono/run-chat-complete (fn [_ _] (if (<= (swap! n inc) 2) (tool-msg "c" "true") (text-msg "done")))]
+        (is (= "< done\n" (with-out-str (mono/run-agent-turn test-config [] \_))))
+        (is (= 3 @n)))))
 
-(deftest main-test
-  (let [turns (atom 0)]
-    (with-redefs [mono/run-agent-turn
-                  (fn [args msgs _]
-                    (is (= ["example.com" "KEY" "m" "-1"] args))
-                    (let [next-msgs (conj msgs {:role "assistant" :content (str (swap! turns inc))})]
-                      (if (= 2 @turns) (reduced next-msgs) next-msgs)))]
-      (is (= [{:role "system" :content "You are bash specialist."}
-              {:role "assistant" :content "1"}
-              {:role "assistant" :content "2"}]
-             (mono/-main "example.com" "KEY" "m" "-1"))))))
+  (testing "run-agent threads mono/instruction through turns"
+    (let [turns (atom 0)]
+      (with-redefs [mono/run-agent-turn
+                    (fn [cfg msgs _]
+                      (is (= test-config cfg))
+                      (let [next-msgs (conj msgs {:role "assistant" :content (str (swap! turns inc))})]
+                        (if (= 2 @turns) (reduced next-msgs) next-msgs)))]
+        (is (= [mono/instruction
+                {:role "assistant" :content "1"}
+                {:role "assistant" :content "2"}]
+               (mono/run-agent test-config))))))
+
+  (testing "-main parses args and delegates to run-agent"
+    (with-redefs [mono/run-agent (fn [cfg] {:started-with cfg})]
+      (let [res (mono/-main "example.com" "PATH" "gpt-test")]
+        (is (= (str "https://" "example.com" "/v1/chat/completions") (first (:started-with res))))
+        (is (= "gpt-test" (nth (:started-with res) 2)))))))
