@@ -40,7 +40,7 @@
         req-body-str (json/write-str req-body :escape-slash false)
         publisher (HttpRequest$BodyPublishers/ofString req-body-str)
         builder (-> url
-                    URI/build-req-body
+                    URI/create
                     HttpRequest/newBuilder)
         req (-> (reduce-kv HttpRequest$Builder/.header builder req-headers-extra)
                 (.POST publisher)
