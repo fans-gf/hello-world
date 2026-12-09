@@ -69,7 +69,7 @@
 (defn run-agent [config]
   (reduce (partial run-agent-turn config) [instruction] (repeat \_)))
 
-(defn parse-options [[base-url api-key-env model]]
+(defn parse-args [[base-url api-key-env model]]
   [(str "https://" base-url "/v1/chat/completions")
    {"Authorization" (str "Bearer " (System/getenv api-key-env))
     "Content-Type" "application/json"}
@@ -77,5 +77,5 @@
 
 (defn -main [& args]
   (-> args
-      parse-options
+      parse-args
       run-agent))
