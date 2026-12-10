@@ -1,4 +1,4 @@
-;;; Usage: clj -M:test
+;;; Usage: clj -M[:debug]:test
 
 (ns mono-test
   (:require [clojure.test :refer [deftest is testing]]
