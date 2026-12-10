@@ -49,7 +49,7 @@
    :tools tools
    :messages messages})
 
-(defn debug [item] (log/spyf :debug "%s" item))
+(def debug #(log/spyf :debug "%s" %))
 
 (defonce client (.build (HttpClient/newBuilder)))
 
@@ -60,9 +60,11 @@
                 URI/create
                 HttpRequest/newBuilder
                 (as-> builder
-                      (reduce-kv HttpRequest$Builder/.header builder req-headers-extra))
-                (.POST (HttpRequest$BodyPublishers/ofString (debug req-body-str)))
-                (.build))
+                      (reduce-kv HttpRequest$Builder/.header builder req-headers-extra)
+                  (->> (debug req-body-str)
+                       HttpRequest$BodyPublishers/ofString
+                       (.POST builder)
+                       (.build))))
         resp (.send client req (HttpResponse$BodyHandlers/ofString))
         resp-body-str (.body resp)]
     (json/read-str (debug resp-body-str) :key-fn keyword)))
@@ -73,7 +75,7 @@
   {:role "user"
    :content (read-line)})
 
-(defn output [content _]
+(defn output [content messages]
   (if (->> "command -v glow"
            (sh/sh "bash" "-lc")
            :exit
@@ -83,7 +85,7 @@
          :out
          (println "<"))
     (println "<" content))
-  _)
+  messages)
 
 (defn run-agent-turn [config messages _]
   (loop [messages (conj messages (input))]
@@ -97,11 +99,11 @@
 (defn run-agent [config]
   (reduce (partial run-agent-turn config) [instruction] (repeat \_)))
 
-(defn build-config [[base-url api-key-env _]]
+(defn build-config [[base-url api-key-env model]]
   [(str "https://" base-url "/v1/chat/completions")
    {"Authorization" (str "Bearer " (System/getenv api-key-env))
     "Content-Type" "application/json"}
-   _])
+   model])
 
 (defn -main [& args]
   (run-agent (build-config args)))
