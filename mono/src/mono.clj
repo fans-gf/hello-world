@@ -1,12 +1,13 @@
 ;;; Mono, the nano agent loop on chat completions endpoints.
-;;; Usage: clj -M -m mono BASE_URL API_KEY_ENV MODEL
+;;; Usage: clj [-J-Dorg.slf4j.simpleLogger.logFile=LOG_FILE] -M[:debug] -m mono BASE_URL API_KEY_ENV MODEL
 
 (ns mono
   (:import [java.net URI]
            [java.net.http HttpClient HttpRequest HttpRequest$BodyPublishers HttpRequest$Builder HttpResponse$BodyHandlers])
   (:require [clojure.data.json :as json]
             [clojure.java.shell :as sh]
-            [clojure.string :as str]))
+            [clojure.string :as str]
+            [clojure.tools.logging :as log]))
 
 (def instruction {:role "system"
                   :content (str/join "\n" ["You are bash specialist"
@@ -29,15 +30,11 @@
   (read-line)
   cmd)
 
-(defn after [res]
-  (doto res ((partial println ">>>"))))
+(defn after [res] (doto res ((partial println ">>>"))))
 
 (def run-tools {:run-bash-cmd (fn [{:keys [cmd]}]
-                                (let [{:keys [out err]} (->> cmd
-                                                             before
-                                                             (sh/sh "bash" "-lc"))]
-                                  (-> (str out err)
-                                      after)))})
+                                (let [{:keys [out err]} (sh/sh "bash" "-lc" (before cmd))]
+                                  (after (str out err))))})
 
 (defn run-tool-call [{:keys [id]
                       {:keys [name arguments]} :function}]
@@ -52,8 +49,9 @@
    :tools tools
    :messages messages})
 
-(defonce client (-> (HttpClient/newBuilder)
-                    (.build)))
+(defn debug [item] (log/spyf :debug "%s" item))
+
+(defonce client (.build (HttpClient/newBuilder)))
 
 (defn run-chat-complete [[url req-headers-extra model] messages]
   (let [req-body (build-req-body model messages)
@@ -62,15 +60,12 @@
                 URI/create
                 HttpRequest/newBuilder
                 (as-> builder
-                      (reduce-kv HttpRequest$Builder/.header builder req-headers-extra)
-                  (->> req-body-str
-                       HttpRequest$BodyPublishers/ofString
-                       (.POST builder)
-                       (.build))))
-        resp (->> (HttpResponse$BodyHandlers/ofString)
-                  (.send client req))
+                      (reduce-kv HttpRequest$Builder/.header builder req-headers-extra))
+                (.POST (HttpRequest$BodyPublishers/ofString (debug req-body-str)))
+                (.build))
+        resp (.send client req (HttpResponse$BodyHandlers/ofString))
         resp-body-str (.body resp)]
-    (json/read-str resp-body-str :key-fn keyword)))
+    (json/read-str (debug resp-body-str) :key-fn keyword)))
 
 (defn input []
   (print "> ")
@@ -104,13 +99,9 @@
 
 (defn build-config [[base-url api-key-env _]]
   [(str "https://" base-url "/v1/chat/completions")
-   {"Authorization" (->> api-key-env
-                         System/getenv
-                         (str "Bearer "))
+   {"Authorization" (str "Bearer " (System/getenv api-key-env))
     "Content-Type" "application/json"}
    _])
 
 (defn -main [& args]
-  (-> args
-      build-config
-      run-agent))
+  (run-agent (build-config args)))
