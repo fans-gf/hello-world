@@ -63,17 +63,18 @@
         resp (.send client req (HttpResponse$BodyHandlers/ofString))
         resp-body-str (debug (.body resp))]
     (check (.statusCode resp))
-    (json/read-str (debug resp-body-str) :key-fn keyword)))
+    (json/read-str resp-body-str :key-fn keyword)))
 
-(def total-usage-keys [:completes :caches :misses :reasonings :finals])
+(def total-usage-keys [:completes :caches :misses :reasonings :finals :totals])
 
 (defn run-usage-complete [{:keys [prompt_tokens completion_tokens]
+                           total :total_tokens
                            {cached :cached_tokens} :prompt_tokens_details
                            {reasoning :reasoning_tokens} :completion_tokens_details}
                           total-usage]
   (let [missed (- prompt_tokens cached)
         final (- completion_tokens reasoning)]
-    (merge-with + total-usage (zipmap total-usage-keys [1 cached missed reasoning final]))))
+    (merge-with + total-usage (zipmap total-usage-keys [1 cached missed reasoning final total]))))
 
 (defn input []
   (print "> ")
