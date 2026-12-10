@@ -70,14 +70,8 @@
    :content (read-line)})
 
 (defn output [content messages]
-  (if (->> "command -v glow"
-           (sh/sh "bash" "-lc")
-           :exit
-           zero?)
-    (->> content
-         (sh/sh "glow" "-" :in)
-         :out
-         (println "<"))
+  (if (zero? (:exit (sh/sh "bash" "-lc" "command -v glow")))
+    (println "<" (:out (sh/sh "glow" "-" :in content)))
     (println "<" content))
   messages)
 
