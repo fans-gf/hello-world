@@ -55,7 +55,7 @@
 (defn run-chat-complete [[url req-headers-extra model] messages]
   (let [req-body (build-req-body model messages)
         req-body-str (json/write-str req-body :escape-slash false)
-        req (-> (reduce-kv HttpRequest$Builder/.header  (HttpRequest/newBuilder (URI/create url)) req-headers-extra)
+        req (-> (reduce-kv HttpRequest$Builder/.header (HttpRequest/newBuilder (URI/create url)) req-headers-extra)
                 (.POST (HttpRequest$BodyPublishers/ofString (debug req-body-str)))
                 .build)
         resp (.send client req (HttpResponse$BodyHandlers/ofString))
