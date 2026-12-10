@@ -91,7 +91,7 @@
 (defn report [total-usage]
   (let [{:keys [caches totals]} total-usage]
     (->> totals
-         (* 100.)
+         (* 0.01)
          (/ caches)
          (format "%.2f%%")
          (assoc total-usage :hit)
