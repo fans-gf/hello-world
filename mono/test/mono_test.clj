@@ -47,10 +47,12 @@
       (is (= {:role "tool" :tool_call_id "c1" :content "ran:ls"}
              (mono/run-tool-call {:id "c1" :function {:name "run-bash-cmd" :arguments "{\"cmd\":\"ls\"}"}})))))
 
-  (testing "build-req-body and build-config"
+  (testing "build-req-body, debug, and build-config"
     (let [msgs [{:role "user" :content "Hi"}]]
       (is (= {:model "gpt-test" :tools mono/tools :messages msgs}
              (mono/build-req-body "gpt-test" msgs))))
+
+    (is (= "payload" (mono/debug "payload")))
 
     (let [[url headers model] (mono/build-config ["example.com" "PATH" "gpt-test"])]
       (is (= (first test-config) url))
@@ -59,16 +61,25 @@
       (is (= "gpt-test" model)))))
 
 (deftest http-and-io-test
-  (testing "run-chat-complete sends POST with custom headers and parses JSON"
+  (testing "run-chat-complete sends POST, spies on req/resp with debug, and parses JSON"
     (let [req* (atom nil)
+          debug-items (atom [])
+          resp-json (json/write-str (text-msg "Done"))
           client (proxy [java.net.http.HttpClient] []
                    (send [req _]
                      (reset! req* req)
                      (reify java.net.http.HttpResponse
-                       (body [_] (json/write-str (text-msg "Done"))))))]
-      (with-redefs [mono/client client]
+                       (body [_] resp-json))))]
+      (with-redefs [mono/client client
+                    mono/debug (fn [item]
+                                 (swap! debug-items conj item)
+                                 item)]
         (is (= "Done" (get-in (mono/run-chat-complete test-config [{:role "user" :content "Hi"}])
                               [:choices 0 :message :content])))
+        (is (= 2 (count @debug-items)))
+        (is (= {:model "gpt-test" :tools mono/tools :messages [{:role "user" :content "Hi"}]}
+               (json/read-str (first @debug-items) :key-fn keyword)))
+        (is (= resp-json (second @debug-items)))
         (is (= (first test-config) (str (.uri ^java.net.http.HttpRequest @req*))))
         (is (= "POST" (.method ^java.net.http.HttpRequest @req*)))
         (is (= ["Bearer secret"] (.allValues (.headers ^java.net.http.HttpRequest @req*) "Authorization")))
