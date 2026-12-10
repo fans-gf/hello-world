@@ -74,20 +74,32 @@
         (is (= ["Bearer secret"] (.allValues (.headers ^java.net.http.HttpRequest @req*) "Authorization")))
         (is (= ["application/json"] (.allValues (.headers ^java.net.http.HttpRequest @req*) "Content-Type"))))))
 
-  (testing "input and output"
+  (testing "input and output (with glow and fallback)"
     (is (= ["> " {:role "user" :content "cmd"}]
            (let [res (atom nil)]
              [(with-out-str (with-in-str "cmd\n" (reset! res (mono/input))))
               @res])))
 
-    (is (= ["< hi\n" [{:role "assistant" :content "hi"}]]
-           (let [res (atom nil)]
-             [(with-out-str (reset! res (mono/output "hi" [{:role "assistant" :content "hi"}])))
-              @res])))))
+    (with-redefs [sh/sh (fn [& args]
+                          (if (= ["bash" "-lc" "command -v glow"] args)
+                            {:exit 0}
+                            (do (is (= ["glow" "-" :in "hi"] args))
+                                {:out "rendered-hi"})))]
+      (let [res (atom nil)]
+        (is (= ["> rendered-hi\n" [{:role "assistant" :content "hi"}]]
+               [(with-out-str (reset! res (mono/output "hi" [{:role "assistant" :content "hi"}])))
+                @res]))))
+
+    (with-redefs [sh/sh (fn [& _] {:exit 1})]
+      (let [res (atom nil)]
+        (is (= ["< hi\n" [{:role "assistant" :content "hi"}]]
+               [(with-out-str (reset! res (mono/output "hi" [{:role "assistant" :content "hi"}])))
+                @res]))))))
 
 (deftest agent-loop-and-main-test
   (testing "single turn without tool calls"
-    (with-redefs [mono/input (constantly {:role "user" :content "2+2"})
+    (with-redefs [sh/sh (constantly {:exit 1})
+                  mono/input (constantly {:role "user" :content "2+2"})
                   mono/run-chat-complete (fn [_ _] (text-msg "4"))]
       (let [history (atom nil)]
         (is (= "< 4\n" (with-out-str (reset! history (mono/run-agent-turn test-config [] \_)))))
@@ -95,7 +107,8 @@
 
   (testing "multi-step tool loop until final text reply"
     (let [n (atom 0)]
-      (with-redefs [mono/input (constantly {:role "user" :content "go"})
+      (with-redefs [sh/sh (constantly {:exit 1})
+                    mono/input (constantly {:role "user" :content "go"})
                     mono/run-tool-call (fn [tc] {:role "tool" :tool_call_id (:id tc) :content "ok"})
                     mono/run-chat-complete (fn [_ _] (if (<= (swap! n inc) 2) (tool-msg "c" "true") (text-msg "done")))]
         (is (= "< done\n" (with-out-str (mono/run-agent-turn test-config [] \_))))
