@@ -81,6 +81,13 @@
   (println "<" content)
   _)
 
+;;; (defn glow-output [content _]
+;;;   (->> content
+;;;        (sh/sh "glow" "-" :in)
+;;;        :out
+;;;        (println "<"))
+;;;   _)
+
 (defn run-agent-turn [config messages _]
   (loop [messages (conj messages (input))]
     (let [{[{:keys [message]}] :choices} (run-chat-complete config messages)
