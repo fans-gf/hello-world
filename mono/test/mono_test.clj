@@ -1,4 +1,4 @@
-;;; Usage: clj -M[:debug]:test
+;; Usage: clj -M[:debug]:test
 
 (ns mono-test
   (:require [clojure.test :refer [deftest is testing]]
@@ -6,34 +6,57 @@
             [clojure.java.shell :as sh]
             [mono]))
 
+(def lt3 (apply str (repeat 3 \<)))
+(def gt3 (apply str (repeat 3 \>)))
+
 (def test-config
   [(str "https://" "example.com" "/v1/chat/completions")
    {"Authorization" "Bearer secret" "Content-Type" "application/json"}
    "gpt-test"])
 
-(defn tool-msg [id cmd]
-  {:choices [{:message {:role "assistant"
-                        :tool_calls [{:id id
-                                      :function {:name "run-bash-cmd"
-                                                 :arguments (json/write-str {:cmd cmd})}}]}}]})
+(def sample-usage
+  {:prompt_tokens 100
+   :completion_tokens 40
+   :prompt_tokens_details {:cached_tokens 30}
+   :completion_tokens_details {:reasoning_tokens 15}})
 
-(defn text-msg [content]
-  {:choices [{:message {:role "assistant" :content content}}]})
+(def zero-usage
+  (zipmap mono/total-usage-keys (repeat 0)))
+
+(defn tool-msg
+  ([id cmd] (tool-msg id cmd sample-usage))
+  ([id cmd usage]
+   {:usage usage
+    :choices [{:message {:role "assistant"
+                         :tool_calls [{:id id
+                                       :function {:name "run-bash-cmd"
+                                                  :arguments (json/write-str {:cmd cmd})}}]}}]}))
+
+(defn text-msg
+  ([content] (text-msg content sample-usage))
+  ([content usage]
+   {:usage usage
+    :choices [{:message {:role "assistant" :content content}}]}))
 
 (deftest tools-and-hooks-test
-  (testing "tool schema, before/after hooks, and bash runner"
+  (testing "tool schema, before/after/report hooks, and bash runner"
     (is (= ["run-bash-cmd" ["cmd"]]
            [(get-in mono/tools [0 :function :name])
             (get-in mono/tools [0 :function :parameters :required])]))
 
     (let [res (atom nil)]
-      (is (= ["<<< ls\n>>> [ Enter ] " "ls"]
+      (is (= [(str lt3 " ls\n" gt3 " [ Enter ] ") "ls"]
              [(with-out-str (with-in-str "\n" (reset! res (mono/before "ls"))))
               @res])))
 
     (let [res (atom nil)]
-      (is (= [">>> ok\n" "ok"]
+      (is (= [(str gt3 " ok\n") "ok"]
              [(with-out-str (reset! res (mono/after "ok")))
+              @res])))
+
+    (let [res (atom nil)]
+      (is (= [(str lt3 " {:completes 1}\n") {:completes 1}]
+             [(with-out-str (reset! res (mono/report {:completes 1})))
               @res])))
 
     (with-redefs [mono/before identity
@@ -47,12 +70,17 @@
       (is (= {:role "tool" :tool_call_id "c1" :content "ran:ls"}
              (mono/run-tool-call {:id "c1" :function {:name "run-bash-cmd" :arguments "{\"cmd\":\"ls\"}"}})))))
 
-  (testing "build-req-body, debug, and build-config"
+  (testing "build-req-body, debug, usage accumulation, and build-config"
     (let [msgs [{:role "user" :content "Hi"}]]
       (is (= {:model "gpt-test" :tools mono/tools :messages msgs}
              (mono/build-req-body "gpt-test" msgs))))
 
     (is (= "payload" (mono/debug "payload")))
+
+    (let [u1 (mono/run-usage-complete sample-usage zero-usage)
+          u2 (mono/run-usage-complete sample-usage u1)]
+      (is (= {:completes 1 :caches 30 :misses 70 :reasonings 15 :finals 25} u1))
+      (is (= {:completes 2 :caches 60 :misses 140 :reasonings 30 :finals 50} u2)))
 
     (let [[url headers model] (mono/build-config ["example.com" "PATH" "gpt-test"])]
       (is (= (first test-config) url))
@@ -108,37 +136,47 @@
                 @res]))))))
 
 (deftest agent-loop-and-main-test
-  (testing "single turn without tool calls"
+  (testing "single turn without tool calls updates messages and total-usage"
     (with-redefs [sh/sh (constantly {:exit 1})
                   mono/input (constantly {:role "user" :content "2+2"})
                   mono/run-chat-complete (fn [_ _] (text-msg "4"))]
-      (let [history (atom nil)]
-        (is (= "< 4\n" (with-out-str (reset! history (mono/run-agent-turn test-config [] \_)))))
-        (is (= [{:role "user" :content "2+2"} {:role "assistant" :content "4"}] @history)))))
+      (let [state (atom nil)]
+        (is (= (str sample-usage "\n"
+                    lt3 " {:completes 1, :caches 30, :misses 70, :reasonings 15, :finals 25}\n"
+                    "< 4\n")
+               (with-out-str (reset! state (mono/run-agent-turn test-config [[] zero-usage] \_)))))
+        (is (= [[{:role "user" :content "2+2"} {:role "assistant" :content "4"}]
+                {:completes 1 :caches 30 :misses 70 :reasonings 15 :finals 25}]
+               @state)))))
 
-  (testing "multi-step tool loop until final text reply"
-    (let [n (atom 0)]
+  (testing "multi-step tool loop accumulates usage across completions"
+    (let [n (atom 0)
+          state (atom nil)]
       (with-redefs [sh/sh (constantly {:exit 1})
                     mono/input (constantly {:role "user" :content "go"})
                     mono/run-tool-call (fn [tc] {:role "tool" :tool_call_id (:id tc) :content "ok"})
                     mono/run-chat-complete (fn [_ _] (if (<= (swap! n inc) 2) (tool-msg "c" "true") (text-msg "done")))]
-        (is (= "< done\n" (with-out-str (mono/run-agent-turn test-config [] \_))))
-        (is (= 3 @n)))))
+        (with-out-str (reset! state (mono/run-agent-turn test-config [[] zero-usage] \_)))
+        (is (= 3 @n))
+        (is (= {:completes 3 :caches 90 :misses 210 :reasonings 45 :finals 75}
+               (second @state))))))
 
-  (testing "run-agent threads mono/instruction through turns"
+  (testing "run-agent builds config, initializes [messages total-usage], and threads turns"
     (let [turns (atom 0)]
       (with-redefs [mono/run-agent-turn
-                    (fn [cfg msgs _]
-                      (is (= test-config cfg))
-                      (let [next-msgs (conj msgs {:role "assistant" :content (str (swap! turns inc))})]
-                        (if (= 2 @turns) (reduced next-msgs) next-msgs)))]
-        (is (= [mono/instruction
-                {:role "assistant" :content "1"}
-                {:role "assistant" :content "2"}]
-               (mono/run-agent test-config))))))
+                    (fn [cfg [msgs usage] _]
+                      (is (= (first test-config) (first cfg)))
+                      (is (= "gpt-test" (nth cfg 2)))
+                      (let [next-state [(conj msgs {:role "assistant" :content (str (swap! turns inc))})
+                                        (update usage :completes inc)]]
+                        (if (= 2 @turns) (reduced next-state) next-state)))]
+        (is (= [[{:role "system" :content mono/instruction}
+                 {:role "assistant" :content "1"}
+                 {:role "assistant" :content "2"}]
+                (assoc zero-usage :completes 2)]
+               (mono/run-agent ["example.com" "PATH" "gpt-test"]))))))
 
-  (testing "-main builds config and delegates to run-agent"
-    (with-redefs [mono/run-agent (fn [cfg] {:started-with cfg})]
-      (let [res (mono/-main "example.com" "PATH" "gpt-test")]
-        (is (= (first test-config) (first (:started-with res))))
-        (is (= "gpt-test" (nth (:started-with res) 2)))))))
+  (testing "-main delegates args directly to run-agent"
+    (with-redefs [mono/run-agent (fn [args] {:started-with args})]
+      (is (= {:started-with '("example.com" "PATH" "gpt-test")}
+             (mono/-main "example.com" "PATH" "gpt-test"))))))
