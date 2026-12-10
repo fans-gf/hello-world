@@ -27,7 +27,7 @@
             (get-in mono/tools [0 :function :parameters :required])]))
 
     (let [res (atom nil)]
-      (is (= ["<<< ls\n> [ Enter ] " "ls"]
+      (is (= ["<<< ls\n>>> [ Enter ] " "ls"]
              [(with-out-str (with-in-str "\n" (reset! res (mono/before "ls"))))
               @res])))
 
