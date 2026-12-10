@@ -52,7 +52,8 @@
    :tools tools
    :messages messages})
 
-(defonce client (.build (HttpClient/newBuilder)))
+(defonce client (-> (HttpClient/newBuilder)
+                    (.build)))
 
 (defn run-chat-complete [[url req-headers-extra model] messages]
   (let [req-body (build-req-body model messages)
