@@ -30,7 +30,7 @@
   (read-line)
   cmd)
 
-(defn after [res] (doto res ((partial println ">>>"))))
+(def after #(doto % ((partial println ">>>"))))
 
 (def run-tools {:run-bash-cmd (fn [{:keys [cmd]}]
                                 (let [{:keys [out err]} (sh/sh "bash" "-lc" (before cmd))]
