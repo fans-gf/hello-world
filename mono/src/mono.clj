@@ -93,7 +93,7 @@
            [{:keys [message]}] :choices} (run-chat-complete config messages)
           messages (conj messages message)
           {:keys [content tool_calls]} message
-          total-usage (report (run-usage-complete (doto usage println) total-usage))]
+          total-usage (report (run-usage-complete usage total-usage))]
       (if (empty? tool_calls)
         (output content [messages total-usage])
         (recur (into messages (mapv run-tool-call tool_calls)) total-usage)))))
