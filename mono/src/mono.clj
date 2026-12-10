@@ -78,15 +78,15 @@
    :content (read-line)})
 
 (defn output [content _]
-  (println "<" content)
+  (if (->> (sh/sh "bash" "-lc" "command -v glow")
+           :exit
+           zero?)
+    (->> content
+         (sh/sh "glow" "-" :in)
+         :out
+         (println ">"))
+    (println "<" content))
   _)
-
-;;; (defn glow-output [content _]
-;;;   (->> content
-;;;        (sh/sh "glow" "-" :in)
-;;;        :out
-;;;        (println "<"))
-;;;   _)
 
 (defn run-agent-turn [config messages _]
   (loop [messages (conj messages (input))]
