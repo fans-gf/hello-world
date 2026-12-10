@@ -10,7 +10,7 @@
             [clojure.tools.logging :as log]))
 
 (def instruction {:role "system"
-                  :content (str/join "\n" ["You are bash specialist"
+                  :content (str/join "\n" ["You are bash specialist."
                                            "- Echo exactly the same back to simple greetings."
                                            "- Use `stdin stdout stderr` for non-complex tasks."
                                            "- Your default workspace is not the `CWD` but `/tmp`."
