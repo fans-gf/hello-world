@@ -86,7 +86,7 @@
                             (do (is (= ["glow" "-" :in "hi"] args))
                                 {:out "rendered-hi"})))]
       (let [res (atom nil)]
-        (is (= ["> rendered-hi\n" [{:role "assistant" :content "hi"}]]
+        (is (= ["< rendered-hi\n" [{:role "assistant" :content "hi"}]]
                [(with-out-str (reset! res (mono/output "hi" [{:role "assistant" :content "hi"}])))
                 @res]))))
 
