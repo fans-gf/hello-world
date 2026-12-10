@@ -50,16 +50,19 @@
 
 (def debug #(log/spyf :debug "%s" %))
 
+(def check #(when (not= % 200) (System/exit 2)))
+
 (defonce client (.build (HttpClient/newBuilder)))
 
 (defn run-chat-complete [[url req-headers-extra model] messages]
   (let [req-body (build-req-body model messages)
-        req-body-str (json/write-str req-body :escape-slash false)
+        req-body-str (debug (json/write-str req-body :escape-slash false))
         req (-> (reduce-kv HttpRequest$Builder/.header (HttpRequest/newBuilder (URI/create url)) req-headers-extra)
-                (.POST (HttpRequest$BodyPublishers/ofString (debug req-body-str)))
+                (.POST (HttpRequest$BodyPublishers/ofString req-body-str))
                 .build)
         resp (.send client req (HttpResponse$BodyHandlers/ofString))
-        resp-body-str (.body resp)]
+        resp-body-str (debug (.body resp))]
+    (check (.statusCode resp))
     (json/read-str (debug resp-body-str) :key-fn keyword)))
 
 (def total-usage-keys [:completes :caches :misses :reasonings :finals])
