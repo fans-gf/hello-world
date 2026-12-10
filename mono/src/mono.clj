@@ -61,10 +61,10 @@
                 HttpRequest/newBuilder
                 (as-> builder
                       (reduce-kv HttpRequest$Builder/.header builder req-headers-extra)
-                      (->> (debug req-body-str)
-                            HttpRequest$BodyPublishers/ofString
-                            (.POST builder)
-                            (.build))))
+                  (->> (debug req-body-str)
+                       HttpRequest$BodyPublishers/ofString
+                       (.POST builder)
+                       (.build))))
         resp (.send client req (HttpResponse$BodyHandlers/ofString))
         resp-body-str (.body resp)]
     (json/read-str (debug resp-body-str) :key-fn keyword)))
