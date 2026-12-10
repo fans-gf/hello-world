@@ -17,6 +17,7 @@
 (def sample-usage
   {:prompt_tokens 100
    :completion_tokens 40
+   :total_tokens 140
    :prompt_tokens_details {:cached_tokens 30}
    :completion_tokens_details {:reasoning_tokens 15}})
 
@@ -70,17 +71,18 @@
       (is (= {:role "tool" :tool_call_id "c1" :content "ran:ls"}
              (mono/run-tool-call {:id "c1" :function {:name "run-bash-cmd" :arguments "{\"cmd\":\"ls\"}"}})))))
 
-  (testing "build-req-body, debug, usage accumulation, and build-config"
+  (testing "build-req-body, debug, check, usage accumulation, and build-config"
     (let [msgs [{:role "user" :content "Hi"}]]
       (is (= {:model "gpt-test" :tools mono/tools :messages msgs}
              (mono/build-req-body "gpt-test" msgs))))
 
     (is (= "payload" (mono/debug "payload")))
+    (is (nil? (mono/check 200)))
 
     (let [u1 (mono/run-usage-complete sample-usage zero-usage)
           u2 (mono/run-usage-complete sample-usage u1)]
-      (is (= {:completes 1 :caches 30 :misses 70 :reasonings 15 :finals 25} u1))
-      (is (= {:completes 2 :caches 60 :misses 140 :reasonings 30 :finals 50} u2)))
+      (is (= {:completes 1 :caches 30 :misses 70 :reasonings 15 :finals 25 :totals 140} u1))
+      (is (= {:completes 2 :caches 60 :misses 140 :reasonings 30 :finals 50 :totals 280} u2)))
 
     (let [[url headers model] (mono/build-config ["example.com" "PATH" "gpt-test"])]
       (is (= (first test-config) url))
@@ -89,21 +91,25 @@
       (is (= "gpt-test" model)))))
 
 (deftest http-and-io-test
-  (testing "run-chat-complete sends POST, spies on req/resp with debug, and parses JSON"
+  (testing "run-chat-complete sends POST, checks status 200, spies with debug, and parses JSON"
     (let [req* (atom nil)
           debug-items (atom [])
+          checked-status (atom nil)
           resp-json (json/write-str (text-msg "Done"))
           client (proxy [java.net.http.HttpClient] []
                    (send [req _]
                      (reset! req* req)
                      (reify java.net.http.HttpResponse
+                       (statusCode [_] 200)
                        (body [_] resp-json))))]
       (with-redefs [mono/client client
+                    mono/check (fn [status] (reset! checked-status status))
                     mono/debug (fn [item]
                                  (swap! debug-items conj item)
                                  item)]
         (is (= "Done" (get-in (mono/run-chat-complete test-config [{:role "user" :content "Hi"}])
                               [:choices 0 :message :content])))
+        (is (= 200 @checked-status))
         (is (= 2 (count @debug-items)))
         (is (= {:model "gpt-test" :tools mono/tools :messages [{:role "user" :content "Hi"}]}
                (json/read-str (first @debug-items) :key-fn keyword)))
@@ -111,7 +117,26 @@
         (is (= (first test-config) (str (.uri ^java.net.http.HttpRequest @req*))))
         (is (= "POST" (.method ^java.net.http.HttpRequest @req*)))
         (is (= ["Bearer secret"] (.allValues (.headers ^java.net.http.HttpRequest @req*) "Authorization")))
-        (is (= ["application/json"] (.allValues (.headers ^java.net.http.HttpRequest @req*) "Content-Type"))))))
+        (is (= ["application/json"] (.allValues (.headers ^java.net.http.HttpRequest @req*) "Content-Type")))))
+
+    (let [err-client (proxy [java.net.http.HttpClient] []
+                       (send [_ _]
+                         (reify java.net.http.HttpResponse
+                           (statusCode [_] 429)
+                           (body [_] "{\"error\":\"rate limit\"}"))))]
+      (with-redefs [mono/client err-client
+                    mono/debug identity
+                    mono/check (fn [status]
+                                 (when (not= status 200)
+                                   (throw (ex-info "exit-2" {:status status}))))]
+        (is (= {:status 429}
+               (try
+                 (mono/run-chat-complete test-config [{:role "user" :content "Hi"}])
+                 nil
+                 (catch clojure.lang.ExceptionInfo e
+                   (ex-data e))))))))
+
+  (is (= 2 (:exit (sh/sh "clj" "-M" "-e" "(require 'mono) (mono/check 429)"))))
 
   (testing "input and output (with glow and fallback)"
     (is (= ["> " {:role "user" :content "cmd"}]
@@ -141,11 +166,11 @@
                   mono/input (constantly {:role "user" :content "2+2"})
                   mono/run-chat-complete (fn [_ _] (text-msg "4"))]
       (let [state (atom nil)]
-        (is (= (str lt3 " {:completes 1, :caches 30, :misses 70, :reasonings 15, :finals 25}\n"
+        (is (= (str lt3 " {:completes 1, :caches 30, :misses 70, :reasonings 15, :finals 25, :totals 140}\n"
                     "< 4\n")
                (with-out-str (reset! state (mono/run-agent-turn test-config [[] zero-usage] \_)))))
         (is (= [[{:role "user" :content "2+2"} {:role "assistant" :content "4"}]
-                {:completes 1 :caches 30 :misses 70 :reasonings 15 :finals 25}]
+                {:completes 1 :caches 30 :misses 70 :reasonings 15 :finals 25 :totals 140}]
                @state)))))
 
   (testing "multi-step tool loop accumulates usage across completions"
@@ -157,7 +182,7 @@
                     mono/run-chat-complete (fn [_ _] (if (<= (swap! n inc) 2) (tool-msg "c" "true") (text-msg "done")))]
         (with-out-str (reset! state (mono/run-agent-turn test-config [[] zero-usage] \_)))
         (is (= 3 @n))
-        (is (= {:completes 3 :caches 90 :misses 210 :reasonings 45 :finals 75}
+        (is (= {:completes 3 :caches 90 :misses 210 :reasonings 45 :finals 75 :totals 420}
                (second @state))))))
 
   (testing "run-agent builds config, initializes [messages total-usage], and threads turns"
