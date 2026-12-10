@@ -78,7 +78,8 @@
    :content (read-line)})
 
 (defn output [content _]
-  (if (->> (sh/sh "bash" "-lc" "command -v glow")
+  (if (->> "command -v glow"
+           (sh/sh "bash" "-lc")
            :exit
            zero?)
     (->> content
