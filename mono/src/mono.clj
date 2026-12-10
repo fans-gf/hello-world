@@ -9,13 +9,12 @@
             [clojure.string :as str]
             [clojure.tools.logging :as log]))
 
-(def instruction {:role "system"
-                  :content (str/join "\n" ["You are bash specialist."
-                                           "- Echo exactly the same back to simple greetings."
-                                           "- Use `stdin stdout stderr` for non-complex tasks."
-                                           "- Your default workspace is not the `CWD` but `/tmp`."
-                                           "- Neither download nor install anything before consult with me for permission."
-                                           "- Never `sudo` and never `rm` anyway."])})
+(def instruction (str/join "\n" ["You are bash specialist."
+                                 "- Echo exactly the same back to simple greetings."
+                                 "- Use `stdin stdout stderr` for non-complex tasks."
+                                 "- Your default workspace is not the `CWD` but `/tmp`."
+                                 "- Neither download nor install anything before consult with me for permission."
+                                 "- Never `sudo` and never `rm` anyway."]))
 
 (def tools [{:type "function"
              :function {:name "run-bash-cmd"
@@ -63,6 +62,16 @@
         resp-body-str (.body resp)]
     (json/read-str (debug resp-body-str) :key-fn keyword)))
 
+(def total-usage-keys [:completes :caches :misses :reasonings :finals])
+
+(defn run-usage-complete [{:keys [prompt_tokens completion_tokens]
+                           {cached :cached_tokens} :prompt_tokens_details
+                           {reasoning :reasoning_tokens} :completion_tokens_details}
+                          total-usage]
+  (let [missed (- prompt_tokens cached)
+        final (- completion_tokens reasoning)]
+    (merge-with + total-usage (zipmap total-usage-keys [1 cached missed reasoning final]))))
+
 (defn input []
   (print "> ")
   (flush)
@@ -75,17 +84,25 @@
     (println "<" content))
   messages)
 
-(defn run-agent-turn [config messages _]
-  (loop [messages (conj messages (input))]
-    (let [{[{:keys [message]}] :choices} (run-chat-complete config messages)
+(def report #(doto % ((partial println "<<<"))))
+
+(defn run-agent-turn [config [messages total-usage] _]
+  (loop [messages (conj messages (input))
+         total-usage total-usage]
+    (let [{:keys [usage]
+           [{:keys [message]}] :choices} (run-chat-complete config messages)
           messages (conj messages message)
-          {:keys [content tool_calls]} message]
+          {:keys [content tool_calls]} message
+          total-usage (report (run-usage-complete (doto usage println) total-usage))]
       (if (empty? tool_calls)
-        (output content messages)
-        (recur (into messages (mapv run-tool-call tool_calls)))))))
+        (output content [messages total-usage])
+        (recur (into messages (mapv run-tool-call tool_calls)) total-usage)))))
 
 (defn run-agent [config]
-  (reduce (partial run-agent-turn config) [instruction] (repeat \_)))
+  (let [messages [{:role "system"
+                   :content instruction}]
+        total-usage (zipmap total-usage-keys (repeat 0))]
+    (reduce (partial run-agent-turn config) [messages total-usage] (repeat \_))))
 
 (defn build-config [[base-url api-key-env model]]
   [(str "https://" base-url "/v1/chat/completions")
