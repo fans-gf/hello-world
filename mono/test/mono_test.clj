@@ -141,8 +141,7 @@
                   mono/input (constantly {:role "user" :content "2+2"})
                   mono/run-chat-complete (fn [_ _] (text-msg "4"))]
       (let [state (atom nil)]
-        (is (= (str sample-usage "\n"
-                    lt3 " {:completes 1, :caches 30, :misses 70, :reasonings 15, :finals 25}\n"
+        (is (= (str lt3 " {:completes 1, :caches 30, :misses 70, :reasonings 15, :finals 25}\n"
                     "< 4\n")
                (with-out-str (reset! state (mono/run-agent-turn test-config [[] zero-usage] \_)))))
         (is (= [[{:role "user" :content "2+2"} {:role "assistant" :content "4"}]
