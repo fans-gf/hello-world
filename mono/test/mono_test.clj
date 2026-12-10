@@ -55,9 +55,10 @@
              [(with-out-str (reset! res (mono/after "ok")))
               @res])))
 
-    (let [res (atom nil)]
-      (is (= [(str lt3 " {:completes 1}\n") {:completes 1}]
-             [(with-out-str (reset! res (mono/report {:completes 1})))
+    (let [res (atom nil)
+          u {:completes 1 :caches 30 :misses 70 :reasonings 15 :finals 25 :totals 140}]
+      (is (= [(with-out-str (println lt3 (assoc u :hit "21.43%"))) u]
+             [(with-out-str (reset! res (mono/report u)))
               @res])))
 
     (with-redefs [mono/before identity
@@ -78,6 +79,7 @@
 
     (is (= "payload" (mono/debug "payload")))
     (is (nil? (mono/check 200)))
+    (is (= 2 (:exit (sh/sh "clj" "-M" "-e" "(require 'mono) (mono/check 429)"))))
 
     (let [u1 (mono/run-usage-complete sample-usage zero-usage)
           u2 (mono/run-usage-complete sample-usage u1)]
@@ -136,8 +138,6 @@
                  (catch clojure.lang.ExceptionInfo e
                    (ex-data e))))))))
 
-  (is (= 2 (:exit (sh/sh "clj" "-M" "-e" "(require 'mono) (mono/check 429)"))))
-
   (testing "input and output (with glow and fallback)"
     (is (= ["> " {:role "user" :content "cmd"}]
            (let [res (atom nil)]
@@ -165,12 +165,14 @@
     (with-redefs [sh/sh (constantly {:exit 1})
                   mono/input (constantly {:role "user" :content "2+2"})
                   mono/run-chat-complete (fn [_ _] (text-msg "4"))]
-      (let [state (atom nil)]
-        (is (= (str lt3 " {:completes 1, :caches 30, :misses 70, :reasonings 15, :finals 25, :totals 140}\n"
-                    "< 4\n")
+      (let [state (atom nil)
+            expected-usage {:completes 1 :caches 30 :misses 70 :reasonings 15 :finals 25 :totals 140}]
+        (is (= (with-out-str
+                 (println lt3 (assoc expected-usage :hit "21.43%"))
+                 (println "< 4"))
                (with-out-str (reset! state (mono/run-agent-turn test-config [[] zero-usage] \_)))))
         (is (= [[{:role "user" :content "2+2"} {:role "assistant" :content "4"}]
-                {:completes 1 :caches 30 :misses 70 :reasonings 15 :finals 25 :totals 140}]
+                expected-usage]
                @state)))))
 
   (testing "multi-step tool loop accumulates usage across completions"
