@@ -60,7 +60,7 @@
         builder (HttpRequest/newBuilder (URI/create url))
         req (-> (reduce-kv HttpRequest$Builder/.header builder req-headers-extra)
                 (.POST publisher)
-                (.build))
+                .build)
         handler (HttpResponse$BodyHandlers/ofString)
         resp (.send client req handler)
         resp-body-str (.body resp)]
