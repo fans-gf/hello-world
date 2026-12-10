@@ -24,7 +24,7 @@
 
 (defn before [cmd]
   (println "<<<" cmd)
-  (print "> [ Enter ] ")
+  (print ">>> [ Enter ] ")
   (flush)
   (read-line)
   cmd)
