@@ -98,17 +98,18 @@
         (output content [messages total-usage])
         (recur (into messages (mapv run-tool-call tool_calls)) total-usage)))))
 
-(defn run-agent [config]
-  (let [messages [{:role "system"
-                   :content instruction}]
-        total-usage (zipmap total-usage-keys (repeat 0))]
-    (reduce (partial run-agent-turn config) [messages total-usage] (repeat \_))))
-
 (defn build-config [[base-url api-key-env model]]
   [(str "https://" base-url "/v1/chat/completions")
    {"Authorization" (str "Bearer " (System/getenv api-key-env))
     "Content-Type" "application/json"}
    model])
 
+(defn run-agent [args]
+  (let [config (build-config args)
+        messages [{:role "system"
+                   :content instruction}]
+        total-usage (zipmap total-usage-keys (repeat 0))]
+    (reduce (partial run-agent-turn config) [messages total-usage] (repeat \_))))
+
 (defn -main [& args]
-  (run-agent (build-config args)))
+  (run-agent args))
