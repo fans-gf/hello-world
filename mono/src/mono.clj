@@ -23,12 +23,12 @@
                                      :properties {:cmd {:type "string"}}
                                      :required ["cmd"]}}}])
 
-(defn before [cmd]
-  (println "<<<" cmd)
+(defn before [param]
+  (println "<<<" param)
   (print ">>> [ Enter ] ")
   (flush)
   (read-line)
-  cmd)
+  param)
 
 (def after #(doto % ((partial println ">>>"))))
 
