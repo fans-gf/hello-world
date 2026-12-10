@@ -84,7 +84,7 @@
     (->> content
          (sh/sh "glow" "-" :in)
          :out
-         (println ">"))
+         (println "<"))
     (println "<" content))
   _)
 
