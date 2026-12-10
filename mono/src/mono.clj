@@ -88,7 +88,15 @@
     (println "<" content))
   messages)
 
-(def report #(doto % ((partial println "<<<"))))
+(defn report [total-usage]
+  (let [{:keys [caches totals]} total-usage]
+    (->> totals
+         (* 100.)
+         (/ caches)
+         (format "%.2f%%")
+         (assoc total-usage :hit)
+         (println "<<<")))
+  total-usage)
 
 (defn run-agent-turn [config [messages total-usage] _]
   (loop [messages (conj messages (input))
