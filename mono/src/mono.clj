@@ -9,6 +9,8 @@
             [clojure.string :as str]
             [clojure.tools.logging :as log]))
 
+;;; tool call
+
 (def instruction "You are bash specialist.
                   - Echo exactly the same back to simple greetings.
                   - Use `stdin stdout stderr` for non-complex tasks.
@@ -47,12 +49,14 @@
      :tool_call_id id
      :content (function arguments-map)}))
 
+;;; chat complete
+
+(defonce client (.build (HttpClient/newBuilder)))
+
 (defn build-req-body [model messages]
   {:model model
    :tools tools
    :messages messages})
-
-(defonce client (.build (HttpClient/newBuilder)))
 
 (def debug #(log/spyf :debug "%s" %))
 
@@ -69,6 +73,8 @@
     (check (.statusCode resp))
     (json/read-str resp-body-str :key-fn keyword)))
 
+;;; usage complete
+
 (def total-usage-keys [:completes :caches :misses :reasonings :finals :totals])
 
 (def init-total-usage #(zipmap total-usage-keys (repeat 0)))
@@ -81,6 +87,8 @@
   (let [missed (- prompt_tokens cached)
         final (- completion_tokens reasoning)]
     (merge-with + total-usage (zipmap total-usage-keys [1 cached missed reasoning final total]))))
+
+;;; agent turn loop
 
 (defn input []
   (print "> ")
@@ -118,6 +126,8 @@
       (if (empty? tool_calls)
         (output content [messages total-usage])
         (recur (into messages (mapv run-tool-call tool_calls)) total-usage)))))
+
+;;; agent loop
 
 (defn build-config [[base-url api-key-env model]]
   [(str "https://" base-url "/v1/chat/completions")
