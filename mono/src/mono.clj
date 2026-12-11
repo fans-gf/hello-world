@@ -9,12 +9,12 @@
             [clojure.string :as str]
             [clojure.tools.logging :as log]))
 
-(def instruction (str/join "\n" ["You are bash specialist."
-                                 "- Echo exactly the same back to simple greetings."
-                                 "- Use `stdin stdout stderr` for non-complex tasks."
-                                 "- Your default workspace is not the `CWD` but `/tmp`."
-                                 "- Neither download nor install anything before consult with me for permission."
-                                 "- Never `sudo` and never `rm` anyway."]))
+(def instruction "You are bash specialist.
+                  - Echo exactly the same back to simple greetings.
+                  - Use `stdin stdout stderr` for non-complex tasks.
+                  - Your default workspace is not the `CWD` but `/tmp`.
+                  - Neither download nor install anything before consult with me for permission.
+                  - Never `sudo` and never `rm` anyway.")
 
 (def tools [{:type "function"
              :function {:name "run-bash-cmd"
@@ -119,7 +119,7 @@
 (defn run-agent [args]
   (let [config (build-config args)
         messages [{:role "system"
-                   :content instruction}]
+                   :content (str/replace instruction #" +" " ")}]
         total-usage (zipmap total-usage-keys (repeat 0))]
     (reduce (partial run-agent-turn config) [messages total-usage] (repeat \_))))
 
