@@ -17,7 +17,7 @@
                   - Your default workspace is not the `CWD` but `/tmp`.
                   - Never modify anthing outside the workspace.
                   - Never `sudo` or `rm` anyway.
-                  - Never download, install or clone anything before ask for permission.")
+                  - Never download, install or git clone anything before ask for permission.")
 
 (def init-messages #(identity [{:role "system"
                                 :content (str/replace % #" +" " ")}]))
