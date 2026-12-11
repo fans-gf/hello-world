@@ -1,4 +1,4 @@
-;;; Mono, the nano agent loop on chat completions endpoints. Press ctrl-c to stop.
+;;; Run `mono`, the nano agent loop on chat completions endpoints. Press ctrl-c to stop.
 ;;; Usage: clj[clojure] [-J-Dorg.slf4j.simpleLogger.logFile=LOG_FILE] -M[:debug] -m mono BASE_URL API_KEY_ENV MODEL
 
 (ns mono
