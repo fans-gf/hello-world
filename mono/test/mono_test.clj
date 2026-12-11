@@ -4,6 +4,7 @@
   (:require [clojure.test :refer [deftest is testing]]
             [clojure.data.json :as json]
             [clojure.java.shell :as sh]
+            [clojure.string :as str]
             [mono]))
 
 (def lt3 (apply str (repeat 3 \<)))
@@ -187,7 +188,7 @@
         (is (= {:completes 3 :caches 90 :misses 210 :reasonings 45 :finals 75 :totals 420}
                (second @state))))))
 
-  (testing "run-agent builds config, initializes [messages total-usage], and threads turns"
+  (testing "run-agent builds config, normalizes instruction whitespace, and threads turns"
     (let [turns (atom 0)]
       (with-redefs [mono/run-agent-turn
                     (fn [cfg [msgs usage] _]
@@ -196,11 +197,13 @@
                       (let [next-state [(conj msgs {:role "assistant" :content (str (swap! turns inc))})
                                         (update usage :completes inc)]]
                         (if (= 2 @turns) (reduced next-state) next-state)))]
-        (is (= [[{:role "system" :content mono/instruction}
-                 {:role "assistant" :content "1"}
-                 {:role "assistant" :content "2"}]
-                (assoc zero-usage :completes 2)]
-               (mono/run-agent ["example.com" "PATH" "gpt-test"]))))))
+        (let [[final-msgs final-usage] (mono/run-agent ["example.com" "PATH" "gpt-test"])]
+          (is (not (str/includes? (:content (first final-msgs)) "  ")))
+          (is (= [[{:role "system" :content (str/replace mono/instruction #" +" " ")}
+                   {:role "assistant" :content "1"}
+                   {:role "assistant" :content "2"}]
+                  (assoc zero-usage :completes 2)]
+                 [final-msgs final-usage]))))))
 
   (testing "-main delegates args directly to run-agent"
     (with-redefs [mono/run-agent (fn [args] {:started-with args})]
