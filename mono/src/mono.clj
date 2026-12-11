@@ -116,10 +116,12 @@
     "Content-Type" "application/json"}
    model])
 
+(def init-messages #(identity [{:role "system"
+                                :content (str/replace % #" +" " ")}]))
+
 (defn run-agent [args]
   (let [config (build-config args)
-        messages [{:role "system"
-                   :content (str/replace instruction #" +" " ")}]
+        messages (init-messages instruction)
         total-usage (zipmap total-usage-keys (repeat 0))]
     (reduce (partial run-agent-turn config) [messages total-usage] (repeat \_))))
 
