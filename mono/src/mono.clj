@@ -13,8 +13,9 @@
                   - Echo exactly the same back to simple greetings.
                   - Use `stdin stdout stderr` for non-complex tasks.
                   - Your default workspace is not the `CWD` but `/tmp`.
-                  - Neither download nor install anything before consult with me for permission.
-                  - Never `sudo` and never `rm` anyway.")
+                  - Modify nothing outside the workspace.
+                  - Never `sudo` and never `rm` anyway.
+                  - Neither download nor install anything before consult with me for permission.")
 
 (def tools [{:type "function"
              :function {:name "run-bash-cmd"
