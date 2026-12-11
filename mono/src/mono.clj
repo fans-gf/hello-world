@@ -15,9 +15,9 @@
                   - Echo exactly the same back to simple greetings.
                   - Use `stdin stdout stderr` for non-complex tasks.
                   - Your default workspace is not the `CWD` but `/tmp`.
-                  - Modify nothing outside the workspace.
-                  - Never `sudo` and never `rm` anyway.
-                  - Neither download nor install anything before consult with me for permission.")
+                  - Never modify anthing outside the workspace.
+                  - Never `sudo` or `rm` anyway.
+                  - Never download, install or clone anything before ask for permission.")
 
 (def init-messages #(identity [{:role "system"
                                 :content (str/replace % #" +" " ")}]))
