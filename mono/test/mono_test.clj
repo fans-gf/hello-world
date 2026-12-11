@@ -143,10 +143,10 @@
                  (catch clojure.lang.ExceptionInfo e
                    (ex-data e))))))))
 
-  (testing "input and output (with glow and fallback)"
+  (testing "input skips blank lines and trims whitespace; output supports glow and fallback"
     (is (= ["> " {:role "user" :content "cmd"}]
            (let [res (atom nil)]
-             [(with-out-str (with-in-str "cmd\n" (reset! res (mono/input))))
+             [(with-out-str (with-in-str "\n   \n  cmd  \n" (reset! res (mono/input))))
               @res])))
 
     (with-redefs [sh/sh (fn [& args]
