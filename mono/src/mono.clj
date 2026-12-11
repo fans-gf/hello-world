@@ -119,7 +119,7 @@
 (def init-messages #(identity [{:role "system"
                                 :content (str/replace % #" +" " ")}]))
 
-(defn init-total-usage [] (zipmap total-usage-keys (repeat 0)))
+(def init-total-usage #(zipmap total-usage-keys (repeat 0)))
 
 (defn run-agent [args]
   (let [config (build-config args)
