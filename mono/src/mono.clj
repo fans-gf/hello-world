@@ -26,7 +26,7 @@
   (println "<<<" cmd)
   (print ">>> [ Enter ] ")
   (flush)
-  (read-line)
+  (while (not (read-line)))
   cmd)
 
 (def after #(doto % ((partial println ">>>"))))
@@ -80,7 +80,10 @@
   (print "> ")
   (flush)
   {:role "user"
-   :content (read-line)})
+   :content (->> #(some-> (read-line) str/trim)
+                 repeatedly
+                 (drop-while empty?)
+                 first)})
 
 (defn output [content messages]
   (if (zero? (:exit (sh/sh "bash" "-lc" "command -v glow")))
