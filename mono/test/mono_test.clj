@@ -22,9 +22,6 @@
    :prompt_tokens_details {:cached_tokens 30}
    :completion_tokens_details {:reasoning_tokens 15}})
 
-(def zero-usage
-  (zipmap mono/total-usage-keys (repeat 0)))
-
 (defn tool-msg
   ([id cmd] (tool-msg id cmd sample-usage))
   ([id cmd usage]
@@ -73,7 +70,7 @@
       (is (= {:role "tool" :tool_call_id "c1" :content "ran:ls"}
              (mono/run-tool-call {:id "c1" :function {:name "run-bash-cmd" :arguments "{\"cmd\":\"ls\"}"}})))))
 
-  (testing "build-req-body, debug, check, usage accumulation, init-messages, and build-config"
+  (testing "build-req-body, debug, check, usage accumulation, init helpers, and build-config"
     (let [msgs [{:role "user" :content "Hi"}]]
       (is (= {:model "gpt-test" :tools mono/tools :messages msgs}
              (mono/build-req-body "gpt-test" msgs))))
@@ -82,7 +79,10 @@
     (is (nil? (mono/check 200)))
     (is (= 2 (:exit (sh/sh "clj" "-M" "-e" "(require 'mono) (mono/check 429)"))))
 
-    (let [u1 (mono/run-usage-complete sample-usage zero-usage)
+    (is (= {:completes 0 :caches 0 :misses 0 :reasonings 0 :finals 0 :totals 0}
+           (mono/init-total-usage)))
+
+    (let [u1 (mono/run-usage-complete sample-usage (mono/init-total-usage))
           u2 (mono/run-usage-complete sample-usage u1)]
       (is (= {:completes 1 :caches 30 :misses 70 :reasonings 15 :finals 25 :totals 140} u1))
       (is (= {:completes 2 :caches 60 :misses 140 :reasonings 30 :finals 50 :totals 280} u2)))
@@ -175,7 +175,7 @@
         (is (= (with-out-str
                  (println lt3 (assoc expected-usage :hit "21.43%"))
                  (println "< 4"))
-               (with-out-str (reset! state (mono/run-agent-turn test-config [[] zero-usage] \_)))))
+               (with-out-str (reset! state (mono/run-agent-turn test-config [[] (mono/init-total-usage)] \_)))))
         (is (= [[{:role "user" :content "2+2"} {:role "assistant" :content "4"}]
                 expected-usage]
                @state)))))
@@ -187,7 +187,7 @@
                     mono/input (constantly {:role "user" :content "go"})
                     mono/run-tool-call (fn [tc] {:role "tool" :tool_call_id (:id tc) :content "ok"})
                     mono/run-chat-complete (fn [_ _] (if (<= (swap! n inc) 2) (tool-msg "c" "true") (text-msg "done")))]
-        (with-out-str (reset! state (mono/run-agent-turn test-config [[] zero-usage] \_)))
+        (with-out-str (reset! state (mono/run-agent-turn test-config [[] (mono/init-total-usage)] \_)))
         (is (= 3 @n))
         (is (= {:completes 3 :caches 90 :misses 210 :reasonings 45 :finals 75 :totals 420}
                (second @state))))))
@@ -204,11 +204,10 @@
         (is (= [(conj (mono/init-messages mono/instruction)
                       {:role "assistant" :content "1"}
                       {:role "assistant" :content "2"})
-                (assoc zero-usage :completes 2)]
+                (assoc (mono/init-total-usage) :completes 2)]
                (mono/run-agent ["example.com" "PATH" "gpt-test"]))))))
 
   (testing "-main delegates args directly to run-agent"
     (with-redefs [mono/run-agent (fn [args] {:started-with args})]
       (is (= {:started-with '("example.com" "PATH" "gpt-test")}
              (mono/-main "example.com" "PATH" "gpt-test"))))))
-
