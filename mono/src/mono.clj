@@ -1,4 +1,4 @@
-;;; Mono, the nano agent loop on chat completions endpoints.
+;;; Mono, the nano agent loop on chat completions endpoints. Press ctrl-c to stop.
 ;;; Usage: clj [-J-Dorg.slf4j.simpleLogger.logFile=LOG_FILE] -M[:debug] -m mono BASE_URL API_KEY_ENV MODEL
 
 (ns mono
@@ -16,6 +16,9 @@
                   - Modify nothing outside the workspace.
                   - Never `sudo` and never `rm` anyway.
                   - Neither download nor install anything before consult with me for permission.")
+
+(def init-messages #(identity [{:role "system"
+                                :content (str/replace % #" +" " ")}]))
 
 (def tools [{:type "function"
              :function {:name "run-bash-cmd"
@@ -49,11 +52,11 @@
    :tools tools
    :messages messages})
 
+(defonce client (.build (HttpClient/newBuilder)))
+
 (def debug #(log/spyf :debug "%s" %))
 
 (def check #(when (not= % 200) (System/exit 2)))
-
-(defonce client (.build (HttpClient/newBuilder)))
 
 (defn run-chat-complete [[url req-headers-extra model] messages]
   (let [req-body (build-req-body model messages)
@@ -67,6 +70,8 @@
     (json/read-str resp-body-str :key-fn keyword)))
 
 (def total-usage-keys [:completes :caches :misses :reasonings :finals :totals])
+
+(def init-total-usage #(zipmap total-usage-keys (repeat 0)))
 
 (defn run-usage-complete [{:keys [prompt_tokens completion_tokens]
                            total :total_tokens
@@ -119,11 +124,6 @@
    {"Authorization" (str "Bearer " (System/getenv api-key-env))
     "Content-Type" "application/json"}
    model])
-
-(def init-messages #(identity [{:role "system"
-                                :content (str/replace % #" +" " ")}]))
-
-(def init-total-usage #(zipmap total-usage-keys (repeat 0)))
 
 (defn run-agent [args]
   (let [config (build-config args)
