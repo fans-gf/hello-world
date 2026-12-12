@@ -61,9 +61,11 @@
 (def debug #(log/spyf :debug "%s" %))
 
 (defn error [resp]
-  (when (not= (.statusCode resp) 200)
-    (log/errorf "%s" (.body resp))
-    (System/exit 2)))
+  (let [resp-body-str (.body resp)]
+    (when (not= (.statusCode resp) 200)
+      (log/errorf "%s" resp-body-str)
+      (System/exit 2))
+    resp-body-str))
 
 (defn run-chat-complete [[url req-headers-extra model] messages]
   (let [req-body (build-req-body model messages)
@@ -72,8 +74,7 @@
                 (.POST (HttpRequest$BodyPublishers/ofString (debug req-body-str)))
                 .build)
         resp (.send client req (HttpResponse$BodyHandlers/ofString))
-        resp-body-str (.body resp)]
-    (error resp)
+        resp-body-str (error resp)]
     (json/read-str (debug resp-body-str) :key-fn keyword)))
 
 ;;; usage complete
