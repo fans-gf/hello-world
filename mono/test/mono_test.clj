@@ -81,7 +81,7 @@
              (mono/build-req-body "gpt-test" msgs))))
 
     (is (= "payload" (mono/debug "payload")))
-    (is (nil? (mono/error (mock-resp 200 "ok"))))
+    (is (= "ok" (mono/error (mock-resp 200 "ok"))))
     (let [{:keys [exit err]}
           (sh/sh "clj" "-M" "-e"
                  "(require 'mono) (mono/error (reify java.net.http.HttpResponse (statusCode [_] 429) (body [_] \"rate-limit-err\")))")]
@@ -107,7 +107,7 @@
       (is (= "gpt-test" model)))))
 
 (deftest http-and-io-test
-  (testing "run-chat-complete sends POST, checks response via error, spies with debug, and parses JSON"
+  (testing "run-chat-complete sends POST, extracts body via error, spies with debug, and parses JSON"
     (let [req* (atom nil)
           debug-items (atom [])
           checked-resp (atom nil)
@@ -118,7 +118,9 @@
                      (reset! req* req)
                      resp-obj))]
       (with-redefs [mono/client client
-                    mono/error (fn [resp] (reset! checked-resp resp))
+                    mono/error (fn [resp]
+                                 (reset! checked-resp resp)
+                                 (.body resp))
                     mono/debug (fn [item]
                                  (swap! debug-items conj item)
                                  item)]
@@ -140,7 +142,8 @@
       (with-redefs [mono/client err-client
                     mono/debug identity
                     mono/error (fn [resp]
-                                 (when (not= (.statusCode resp) 200)
+                                 (if (= (.statusCode resp) 200)
+                                   (.body resp)
                                    (throw (ex-info "exit-2" {:status (.statusCode resp)
                                                              :body (.body resp)}))))]
         (is (= {:status 429 :body "{\"error\":\"rate limit\"}"}
@@ -214,7 +217,6 @@
         (is (= 3 @n))
         (is (= {:completes 3 :caches 90 :misses 210 :reasonings 45 :finals 75 :totals 420}
                (second @state))))))
-
   (testing "run-agent builds config, initializes [messages total-usage], and threads turns"
     (let [turns (atom 0)]
       (with-redefs [mono/run-agent-turn
