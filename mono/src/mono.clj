@@ -90,14 +90,21 @@
 
 ;;; agent turn loop
 
-(defn input []
+(defn info [messages content]
+  (when (nil? content)
+    (println)
+    (log/infof "%s" messages))
+  content)
+
+(defn input [messages]
   (print "> ")
   (flush)
   {:role "user"
-   :content (->> #(some-> (read-line) str/trim)
+   :content (->> #(info messages (read-line))
                  repeatedly
-                 (drop-while empty?)
-                 first)})
+                 (drop-while str/blank?)
+                 first
+                 str/trim)})
 
 (defn output [content messages]
   (if (zero? (:exit (sh/sh "bash" "-lc" "command -v glow")))
@@ -116,7 +123,7 @@
   total-usage)
 
 (defn run-agent-turn [config [messages total-usage] _]
-  (loop [messages (conj messages (input))
+  (loop [messages (conj messages (input messages))
          total-usage total-usage]
     (let [{:keys [usage]
            [{:keys [message]}] :choices} (run-chat-complete config messages)
