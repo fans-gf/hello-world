@@ -22,6 +22,11 @@
    :prompt_tokens_details {:cached_tokens 30}
    :completion_tokens_details {:reasoning_tokens 15}})
 
+(defn mock-resp [status body]
+  (reify java.net.http.HttpResponse
+    (statusCode [_] status)
+    (body [_] body)))
+
 (defn tool-msg
   ([id cmd] (tool-msg id cmd sample-usage))
   ([id cmd usage]
@@ -70,14 +75,18 @@
       (is (= {:role "tool" :tool_call_id "c1" :content "ran:ls"}
              (mono/run-tool-call {:id "c1" :function {:name "run-bash-cmd" :arguments "{\"cmd\":\"ls\"}"}})))))
 
-  (testing "build-req-body, debug, check, usage accumulation, init helpers, and build-config"
+  (testing "build-req-body, debug, error, usage accumulation, init helpers, and build-config"
     (let [msgs [{:role "user" :content "Hi"}]]
       (is (= {:model "gpt-test" :tools mono/tools :messages msgs}
              (mono/build-req-body "gpt-test" msgs))))
 
     (is (= "payload" (mono/debug "payload")))
-    (is (nil? (mono/check 200)))
-    (is (= 2 (:exit (sh/sh "clj" "-M" "-e" "(require 'mono) (mono/check 429)"))))
+    (is (nil? (mono/error (mock-resp 200 "ok"))))
+    (let [{:keys [exit err]}
+          (sh/sh "clj" "-M" "-e"
+                 "(require 'mono) (mono/error (reify java.net.http.HttpResponse (statusCode [_] 429) (body [_] \"rate-limit-err\")))")]
+      (is (= 2 exit))
+      (is (str/includes? err "rate-limit-err")))
 
     (is (= {:completes 0 :caches 0 :misses 0 :reasonings 0 :finals 0 :totals 0}
            (mono/init-total-usage)))
@@ -98,25 +107,24 @@
       (is (= "gpt-test" model)))))
 
 (deftest http-and-io-test
-  (testing "run-chat-complete sends POST, checks status 200, spies with debug, and parses JSON"
+  (testing "run-chat-complete sends POST, checks response via error, spies with debug, and parses JSON"
     (let [req* (atom nil)
           debug-items (atom [])
-          checked-status (atom nil)
+          checked-resp (atom nil)
           resp-json (json/write-str (text-msg "Done"))
+          resp-obj (mock-resp 200 resp-json)
           client (proxy [java.net.http.HttpClient] []
                    (send [req _]
                      (reset! req* req)
-                     (reify java.net.http.HttpResponse
-                       (statusCode [_] 200)
-                       (body [_] resp-json))))]
+                     resp-obj))]
       (with-redefs [mono/client client
-                    mono/check (fn [status] (reset! checked-status status))
+                    mono/error (fn [resp] (reset! checked-resp resp))
                     mono/debug (fn [item]
                                  (swap! debug-items conj item)
                                  item)]
         (is (= "Done" (get-in (mono/run-chat-complete test-config [{:role "user" :content "Hi"}])
                               [:choices 0 :message :content])))
-        (is (= 200 @checked-status))
+        (is (= resp-obj @checked-resp))
         (is (= 2 (count @debug-items)))
         (is (= {:model "gpt-test" :tools mono/tools :messages [{:role "user" :content "Hi"}]}
                (json/read-str (first @debug-items) :key-fn keyword)))
@@ -126,17 +134,16 @@
         (is (= ["Bearer secret"] (.allValues (.headers ^java.net.http.HttpRequest @req*) "Authorization")))
         (is (= ["application/json"] (.allValues (.headers ^java.net.http.HttpRequest @req*) "Content-Type")))))
 
-    (let [err-client (proxy [java.net.http.HttpClient] []
-                       (send [_ _]
-                         (reify java.net.http.HttpResponse
-                           (statusCode [_] 429)
-                           (body [_] "{\"error\":\"rate limit\"}"))))]
+    (let [err-resp (mock-resp 429 "{\"error\":\"rate limit\"}")
+          err-client (proxy [java.net.http.HttpClient] []
+                       (send [_ _] err-resp))]
       (with-redefs [mono/client err-client
                     mono/debug identity
-                    mono/check (fn [status]
-                                 (when (not= status 200)
-                                   (throw (ex-info "exit-2" {:status status}))))]
-        (is (= {:status 429}
+                    mono/error (fn [resp]
+                                 (when (not= (.statusCode resp) 200)
+                                   (throw (ex-info "exit-2" {:status (.statusCode resp)
+                                                             :body (.body resp)}))))]
+        (is (= {:status 429 :body "{\"error\":\"rate limit\"}"}
                (try
                  (mono/run-chat-complete test-config [{:role "user" :content "Hi"}])
                  nil
@@ -214,7 +221,6 @@
                     (fn [cfg [msgs usage] _]
                       (is (= (first test-config) (first cfg)))
                       (is (= "gpt-test" (nth cfg 2)))
-
                       (let [next-state [(conj msgs {:role "assistant" :content (str (swap! turns inc))})
                                         (update usage :completes inc)]]
                         (if (= 2 @turns) (reduced next-state) next-state)))]
