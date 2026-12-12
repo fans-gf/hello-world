@@ -143,11 +143,25 @@
                  (catch clojure.lang.ExceptionInfo e
                    (ex-data e))))))))
 
-  (testing "input skips blank lines and trims whitespace; output supports glow and fallback"
-    (is (= ["> " {:role "user" :content "cmd"}]
-           (let [res (atom nil)]
-             [(with-out-str (with-in-str "\n   \n  cmd  \n" (reset! res (mono/input))))
+  (testing "info, input (blank skipping, trimming, and ctrl-d), and output"
+    (let [res (atom nil)]
+      (is (= ["" "hello"]
+             [(with-out-str (reset! res (mono/info [{:role "system" :content "sys"}] "hello")))
+              @res]))
+      (is (= ["\n" nil]
+             [(with-out-str (reset! res (mono/info [{:role "system" :content "sys"}] nil)))
               @res])))
+
+    (let [seen (atom [])
+          msgs [{:role "system" :content "sys"}]]
+      (with-redefs [mono/info (fn [m c]
+                                (swap! seen conj [m c])
+                                c)]
+        (is (= ["> " {:role "user" :content "cmd"}]
+               (let [res (atom nil)]
+                 [(with-out-str (with-in-str "\n   \n  cmd  \n" (reset! res (mono/input msgs))))
+                  @res])))
+        (is (= [[msgs ""] [msgs "   "] [msgs "  cmd  "]] @seen))))
 
     (with-redefs [sh/sh (fn [& args]
                           (if (= ["bash" "-lc" "command -v glow"] args)
@@ -168,7 +182,9 @@
 (deftest agent-loop-and-main-test
   (testing "single turn without tool calls updates messages and total-usage"
     (with-redefs [sh/sh (constantly {:exit 1})
-                  mono/input (constantly {:role "user" :content "2+2"})
+                  mono/input (fn [msgs]
+                               (is (= [] msgs))
+                               {:role "user" :content "2+2"})
                   mono/run-chat-complete (fn [_ _] (text-msg "4"))]
       (let [state (atom nil)
             expected-usage {:completes 1 :caches 30 :misses 70 :reasonings 15 :finals 25 :totals 140}]
@@ -198,6 +214,7 @@
                     (fn [cfg [msgs usage] _]
                       (is (= (first test-config) (first cfg)))
                       (is (= "gpt-test" (nth cfg 2)))
+
                       (let [next-state [(conj msgs {:role "assistant" :content (str (swap! turns inc))})
                                         (update usage :completes inc)]]
                         (if (= 2 @turns) (reduced next-state) next-state)))]
@@ -206,7 +223,6 @@
                       {:role "assistant" :content "2"})
                 (assoc (mono/init-total-usage) :completes 2)]
                (mono/run-agent ["example.com" "PATH" "gpt-test"]))))))
-
   (testing "-main delegates args directly to run-agent"
     (with-redefs [mono/run-agent (fn [args] {:started-with args})]
       (is (= {:started-with '("example.com" "PATH" "gpt-test")}
