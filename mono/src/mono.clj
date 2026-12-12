@@ -60,18 +60,21 @@
 
 (def debug #(log/spyf :debug "%s" %))
 
-(def check #(when (not= % 200) (System/exit 2)))
+(defn error [resp]
+  (when (not= (.statusCode resp) 200)
+    (log/errorf "%s" (.body resp))
+    (System/exit 2)))
 
 (defn run-chat-complete [[url req-headers-extra model] messages]
   (let [req-body (build-req-body model messages)
-        req-body-str (debug (json/write-str req-body :escape-slash false))
+        req-body-str (json/write-str req-body :escape-slash false)
         req (-> (reduce-kv HttpRequest$Builder/.header (HttpRequest/newBuilder (URI/create url)) req-headers-extra)
-                (.POST (HttpRequest$BodyPublishers/ofString req-body-str))
+                (.POST (HttpRequest$BodyPublishers/ofString (debug req-body-str)))
                 .build)
         resp (.send client req (HttpResponse$BodyHandlers/ofString))
-        resp-body-str (debug (.body resp))]
-    (check (.statusCode resp))
-    (json/read-str resp-body-str :key-fn keyword)))
+        resp-body-str (.body resp)]
+    (error resp)
+    (json/read-str (debug resp-body-str) :key-fn keyword)))
 
 ;;; usage complete
 
