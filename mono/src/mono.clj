@@ -15,9 +15,9 @@
                   - Echo exactly the same back to simple greetings.
                   - Use `stdin stdout stderr` for simple tasks.
                   - Use only `/tmp` as the workspace.
-                  - Never modify anthing outside `/tmp`.
-                  - Never `sudo` or `rm` anyway.
-                  - Never download, install or `git` clone anything before ask for permission.")
+                  - Never modify anything outside `/tmp`.
+                  - Never download, install or `git` clone anything before ask for permission.
+                  - Never `sudo` or `rm` anyway.")
 
 (def init-messages #(identity [{:role "system"
                                 :content (str/replace % #" +" " ")}]))
