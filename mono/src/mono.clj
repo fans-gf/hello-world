@@ -126,9 +126,9 @@
     (println "<" (:out (sh/sh "glow" "-" :in content)))
     true))
 
-(defn output [content messages]
+(defn output [content _]
   (when-not (glow content) (println "<" content))
-  messages)
+  _)
 
 (defn report [total-usage]
   (let [{:keys [caches totals]} total-usage]
@@ -154,11 +154,11 @@
 
 ;;; infinite agent loop
 
-(defn build-config [[base-url api-key-env model]]
+(defn build-config [[base-url api-key-env _]]
   [(str "https://" base-url "/v1/chat/completions")
    {"Authorization" (str "Bearer " (System/getenv api-key-env))
     "Content-Type" "application/json"}
-   model])
+   _])
 
 (defn run-agent [args]
   (let [config (build-config args)
