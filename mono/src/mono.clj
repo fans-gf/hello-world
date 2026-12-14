@@ -121,10 +121,13 @@
   {:role "user"
    :content (read-content messages)})
 
-(defn output [content messages]
-  (if (zero? (:exit (sh/sh "bash" "-lc" "command -v glow")))
+(defn glow [content]
+  (when (zero? (:exit (sh/sh "bash" "-lc" "command -v glow")))
     (println "<" (:out (sh/sh "glow" "-" :in content)))
-    (println "<" content))
+    true))
+
+(defn output [content messages]
+  (when-not (glow content) (println "<" content))
   messages)
 
 (defn report [total-usage]
