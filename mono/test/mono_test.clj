@@ -110,9 +110,11 @@
       (is (str/includes? err "rate-limit-err")))
 
     (is (= {:completes 0 :caches 0 :misses 0 :reasonings 0 :finals 0 :totals 0}
-           (mono/init-total-usage)))
+           (mono/init-total-usage 0)))
+    (is (= {:completes 5 :caches 5 :misses 5 :reasonings 5 :finals 5 :totals 5}
+           (mono/init-total-usage 5)))
 
-    (let [u1 (mono/run-usage-complete sample-usage (mono/init-total-usage))
+    (let [u1 (mono/run-usage-complete sample-usage (mono/init-total-usage 0))
           u2 (mono/run-usage-complete sample-usage u1)]
       (is (= {:completes 1 :caches 30 :misses 70 :reasonings 15 :finals 25 :totals 140} u1))
       (is (= {:completes 2 :caches 60 :misses 140 :reasonings 30 :finals 50 :totals 280} u2)))
@@ -223,7 +225,6 @@
         (is (= ["< hi\n" [{:role "assistant" :content "hi"}]]
                [(with-out-str (reset! res (mono/output "hi" [{:role "assistant" :content "hi"}])))
                 @res]))))))
-
 (deftest agent-loop-and-main-test
   (testing "single turn without tool calls updates messages and total-usage"
     (with-redefs [sh/sh (constantly {:exit 1})
@@ -236,7 +237,7 @@
         (is (= (with-out-str
                  (println lt3 (assoc expected-usage :hit "21.43%"))
                  (println "< 4"))
-               (with-out-str (reset! state (mono/run-agent-turn test-config [[] (mono/init-total-usage)] \_)))))
+               (with-out-str (reset! state (mono/run-agent-turn test-config [[] (mono/init-total-usage 0)] \_)))))
         (is (= [[{:role "user" :content "2+2"} {:role "assistant" :content "4"}]
                 expected-usage]
                @state)))))
@@ -247,7 +248,7 @@
                     mono/input (constantly {:role "user" :content "go"})
                     mono/run-tool-call (fn [tc] {:role "tool" :tool_call_id (:id tc) :content "ok"})
                     mono/run-chat-complete (fn [_ _] (if (<= (swap! n inc) 2) (tool-msg "c" "true") (text-msg "done")))]
-        (with-out-str (reset! state (mono/run-agent-turn test-config [[] (mono/init-total-usage)] \_)))
+        (with-out-str (reset! state (mono/run-agent-turn test-config [[] (mono/init-total-usage 0)] \_)))
         (is (= 3 @n))
         (is (= {:completes 3 :caches 90 :misses 210 :reasonings 45 :finals 75 :totals 420}
                (second @state))))))
@@ -263,7 +264,7 @@
         (is (= [(conj (mono/init-messages mono/instruction)
                       {:role "assistant" :content "1"}
                       {:role "assistant" :content "2"})
-                (assoc (mono/init-total-usage) :completes 2)]
+                (assoc (mono/init-total-usage 0) :completes 2)]
                (mono/run-agent ["example.com" "PATH" "gpt-test"]))))))
   (testing "-main delegates args directly to run-agent"
     (with-redefs [mono/run-agent (fn [args] {:started-with args})]
