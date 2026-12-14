@@ -141,7 +141,7 @@
         (output content [messages total-usage])
         (recur (into messages (mapv run-tool-call tool_calls)) total-usage)))))
 
-;;; agent loop
+;;; infinite agent loop
 
 (defn build-config [[base-url api-key-env model]]
   [(str "https://" base-url "/v1/chat/completions")
