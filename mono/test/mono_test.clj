@@ -44,9 +44,10 @@
 
 (deftest tools-and-hooks-test
   (testing "tool schema, defhook macro, before/after/report hooks, and bash runner"
+    (is (= [mono/run-bash-cmd-tool] mono/tools))
     (is (= ["run-bash-cmd" ["cmd"]]
-           [(get-in mono/tools [0 :function :name])
-            (get-in mono/tools [0 :function :parameters :required])]))
+           [(get-in mono/run-bash-cmd-tool [:function :name])
+            (get-in mono/run-bash-cmd-tool [:function :parameters :required])]))
 
     (let [events (atom [])
           hooked (mono/defhook :cmd
