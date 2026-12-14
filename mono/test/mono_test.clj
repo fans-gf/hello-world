@@ -43,10 +43,21 @@
     :choices [{:message {:role "assistant" :content content}}]}))
 
 (deftest tools-and-hooks-test
-  (testing "tool schema, before/after/report hooks, and bash runner"
+  (testing "tool schema, defhook macro, before/after/report hooks, and bash runner"
     (is (= ["run-bash-cmd" ["cmd"]]
            [(get-in mono/tools [0 :function :name])
             (get-in mono/tools [0 :function :parameters :required])]))
+
+    (let [events (atom [])
+          hooked (mono/defhook :cmd
+                   (fn [v] (swap! events conj [:before v]) (str v " --safe"))
+                   (fn [res] (swap! events conj [:after res]) (str "[" res "]"))
+                   (fn [{:keys [cmd]}] (swap! events conj [:target cmd]) (str "ran:" cmd)))]
+      (is (= "[ran:ls --safe]" (hooked {:cmd "ls"})))
+      (is (= [[:before "ls"]
+              [:target "ls --safe"]
+              [:after "ran:ls --safe"]]
+             @events)))
 
     (let [res (atom nil)]
       (is (= [(str lt3 " ls\n" gt3 " [ Enter ] ") "ls"]
@@ -64,12 +75,14 @@
              [(with-out-str (reset! res (mono/report u)))
               @res])))
 
-    (with-redefs [mono/before identity
-                  mono/after identity
-                  sh/sh (fn [& args]
-                          (is (= ["bash" "-lc" "echo hi"] args))
-                          {:out "out\n" :err "err"})]
-      (is (= "out\nerr" ((:run-bash-cmd mono/run-tools) {:cmd "echo hi"}))))
+    (let [res (atom nil)]
+      (with-redefs [sh/sh (fn [& args]
+                            (is (= ["bash" "-lc" "echo hi"] args))
+                            {:out "out\n" :err "err"})]
+        (is (= [(str lt3 " echo hi\n" gt3 " [ Enter ] " gt3 " out\nerr\n")
+                "out\nerr"]
+               [(with-out-str (with-in-str "\n" (reset! res ((:run-bash-cmd mono/run-tools) {:cmd "echo hi"}))))
+                @res]))))
 
     (with-redefs [mono/run-tools {:run-bash-cmd #(str "ran:" (:cmd %))}]
       (is (= {:role "tool" :tool_call_id "c1" :content "ran:ls"}
