@@ -174,7 +174,7 @@
                  (catch clojure.lang.ExceptionInfo e
                    (ex-data e))))))))
 
-  (testing "info, read-content, input, and output"
+  (testing "info, read-content, input, glow, and output"
     (let [res (atom nil)]
       (is (= ["" "hello"]
              [(with-out-str (reset! res (mono/info [{:role "system" :content "sys"}] "hello")))
@@ -206,11 +206,19 @@
                             (do (is (= ["glow" "-" :in "hi"] args))
                                 {:out "rendered-hi"})))]
       (let [res (atom nil)]
+        (is (= ["< rendered-hi\n" true]
+               [(with-out-str (reset! res (mono/glow "hi")))
+                @res])))
+      (let [res (atom nil)]
         (is (= ["< rendered-hi\n" [{:role "assistant" :content "hi"}]]
                [(with-out-str (reset! res (mono/output "hi" [{:role "assistant" :content "hi"}])))
                 @res]))))
 
     (with-redefs [sh/sh (fn [& _] {:exit 1})]
+      (let [res (atom nil)]
+        (is (= ["" nil]
+               [(with-out-str (reset! res (mono/glow "hi")))
+                @res])))
       (let [res (atom nil)]
         (is (= ["< hi\n" [{:role "assistant" :content "hi"}]]
                [(with-out-str (reset! res (mono/output "hi" [{:role "assistant" :content "hi"}])))
