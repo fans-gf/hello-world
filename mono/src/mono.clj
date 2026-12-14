@@ -22,11 +22,13 @@
 (def init-messages #(identity [{:role "system"
                                 :content (str/replace % #" +" " ")}]))
 
-(def tools [{:type "function"
-             :function {:name "run-bash-cmd"
-                        :parameters {:type "object"
-                                     :properties {:cmd {:type "string"}}
-                                     :required ["cmd"]}}}])
+(def run-bash-cmd-tool {:type "function"
+                        :function {:name "run-bash-cmd"
+                                   :parameters {:type "object"
+                                                :properties {:cmd {:type "string"}}
+                                                :required ["cmd"]}}})
+
+(def tools [run-bash-cmd-tool])
 
 (defn run-bash-cmd [{:keys [cmd]}]
   (let [{:keys [out err]} (sh/sh "bash" "-lc" cmd)]
