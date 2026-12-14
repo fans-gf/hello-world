@@ -28,7 +28,9 @@
                                      :properties {:cmd {:type "string"}}
                                      :required ["cmd"]}}}])
 
-(defmacro defhook [key-kw before-fn after-fn origin-fn] `#(~after-fn (~origin-fn (update % ~key-kw ~before-fn))))
+(defn run-bash-cmd [{:keys [cmd]}]
+  (let [{:keys [out err]} (sh/sh "bash" "-lc" cmd)]
+    (str out err)))
 
 (defn before [cmd]
   (println "<<<" cmd)
@@ -39,9 +41,7 @@
 
 (def after #(doto % ((partial println ">>>"))))
 
-(defn run-bash-cmd [{:keys [cmd]}]
-  (let [{:keys [out err]} (sh/sh "bash" "-lc" cmd)]
-    (str out err)))
+(defmacro defhook [key-kw before-fn after-fn origin-fn] `#(~after-fn (~origin-fn (update % ~key-kw ~before-fn))))
 
 (def run-tools {:run-bash-cmd (defhook :cmd before after run-bash-cmd)})
 
