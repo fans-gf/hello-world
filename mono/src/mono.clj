@@ -29,8 +29,7 @@
                                      :required ["cmd"]}}}])
 
 (defmacro defhook [key-kw before-fn after-fn target-fn]
-  `#(-> %
-        (update ~key-kw ~before-fn)
+  `#(-> (update % ~key-kw ~before-fn)
         (~target-fn)
         (~after-fn)))
 
