@@ -52,10 +52,10 @@
           hooked (mono/defhook :cmd
                    (fn [v] (swap! events conj [:before v]) (str v " --safe"))
                    (fn [res] (swap! events conj [:after res]) (str "[" res "]"))
-                   (fn [{:keys [cmd]}] (swap! events conj [:target cmd]) (str "ran:" cmd)))]
+                   (fn [{:keys [cmd]}] (swap! events conj [:origin cmd]) (str "ran:" cmd)))]
       (is (= "[ran:ls --safe]" (hooked {:cmd "ls"})))
       (is (= [[:before "ls"]
-              [:target "ls --safe"]
+              [:origin "ls --safe"]
               [:after "ran:ls --safe"]]
              @events)))
 
@@ -74,6 +74,11 @@
       (is (= [(with-out-str (println lt3 (assoc u :hit "21.43%"))) u]
              [(with-out-str (reset! res (mono/report u)))
               @res])))
+
+    (with-redefs [sh/sh (fn [& args]
+                          (is (= ["bash" "-lc" "pwd"] args))
+                          {:out "/tmp\n" :err ""})]
+      (is (= "/tmp\n" (mono/run-bash-cmd {:cmd "pwd"}))))
 
     (let [res (atom nil)]
       (with-redefs [sh/sh (fn [& args]
@@ -218,7 +223,6 @@
         (is (= [[{:role "user" :content "2+2"} {:role "assistant" :content "4"}]
                 expected-usage]
                @state)))))
-
   (testing "multi-step tool loop accumulates usage across completions"
     (let [n (atom 0)
           state (atom nil)]
