@@ -34,13 +34,13 @@
   (let [{:keys [out err]} (sh/sh "bash" "-lc" cmd)]
     (str out err)))
 
-(def read-till-lf #(while (not (read-line))))
+(def read-linefeed #(while (not (read-line))))
 
 (defn before [cmd]
   (println "<<<" cmd)
   (print ">>> [ Enter ] ")
   (flush)
-  (read-till-lf)
+  (read-linefeed)
   cmd)
 
 (def after #(doto % ((partial println ">>>"))))
@@ -108,7 +108,7 @@
     (log/infof "%s" messages))
   content)
 
-(defn read-till-content [messages]
+(defn read-content [messages]
   (->> #(info messages (read-line))
        repeatedly
        (drop-while str/blank?)
@@ -119,7 +119,7 @@
   (print "> ")
   (flush)
   {:role "user"
-   :content (read-till-content messages)})
+   :content (read-content messages)})
 
 (defn output [content messages]
   (if (zero? (:exit (sh/sh "bash" "-lc" "command -v glow")))

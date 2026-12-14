@@ -60,6 +60,8 @@
               [:after "ran:ls --safe"]]
              @events)))
 
+    (is (nil? (with-in-str "\n" (mono/read-linefeed))))
+
     (let [res (atom nil)]
       (is (= [(str lt3 " ls\n" gt3 " [ Enter ] ") "ls"]
              [(with-out-str (with-in-str "\n" (reset! res (mono/before "ls"))))
@@ -172,7 +174,7 @@
                  (catch clojure.lang.ExceptionInfo e
                    (ex-data e))))))))
 
-  (testing "info, input (blank skipping, trimming, and ctrl-d), and output"
+  (testing "info, read-content, input, and output"
     (let [res (atom nil)]
       (is (= ["" "hello"]
              [(with-out-str (reset! res (mono/info [{:role "system" :content "sys"}] "hello")))
@@ -186,11 +188,17 @@
       (with-redefs [mono/info (fn [m c]
                                 (swap! seen conj [m c])
                                 c)]
-        (is (= ["> " {:role "user" :content "cmd"}]
-               (let [res (atom nil)]
-                 [(with-out-str (with-in-str "\n   \n  cmd  \n" (reset! res (mono/input msgs))))
-                  @res])))
+        (is (= "cmd" (with-in-str "\n   \n  cmd  \n" (mono/read-content msgs))))
         (is (= [[msgs ""] [msgs "   "] [msgs "  cmd  "]] @seen))))
+
+    (let [msgs [{:role "system" :content "sys"}]
+          res (atom nil)]
+      (with-redefs [mono/read-content (fn [m]
+                                        (is (= msgs m))
+                                        "trimmed-cmd")]
+        (is (= ["> " {:role "user" :content "trimmed-cmd"}]
+               [(with-out-str (reset! res (mono/input msgs)))
+                @res]))))
 
     (with-redefs [sh/sh (fn [& args]
                           (if (= ["bash" "-lc" "command -v glow"] args)
