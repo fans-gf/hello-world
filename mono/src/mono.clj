@@ -89,7 +89,7 @@
 
 (def total-usage-keys [:completes :caches :misses :reasonings :finals :totals])
 
-(def init-total-usage #(zipmap total-usage-keys (repeat 0)))
+(def init-total-usage #(zipmap total-usage-keys (repeat %)))
 
 (defn run-usage-complete [{:keys [prompt_tokens completion_tokens]
                            total :total_tokens
@@ -163,7 +163,7 @@
 (defn run-agent [args]
   (let [config (build-config args)
         messages (init-messages instruction)
-        total-usage (init-total-usage)]
+        total-usage (init-total-usage 0)]
     (reduce (partial run-agent-turn config) [messages total-usage] (repeat \_))))
 
 (defn -main [& args]
