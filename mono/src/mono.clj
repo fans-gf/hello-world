@@ -39,10 +39,11 @@
 
 (def after #(doto % ((partial println ">>>"))))
 
-(def run-tools {:run-bash-cmd (let [origin (fn [{:keys [cmd]}]
-                                             (let [{:keys [out err]} (sh/sh "bash" "-lc" cmd)]
-                                               (str out err)))]
-                                (defhook :cmd before after origin))})
+(defn run-bash-cmd [{:keys [cmd]}]
+  (let [{:keys [out err]} (sh/sh "bash" "-lc" cmd)]
+    (str out err)))
+
+(def run-tools {:run-bash-cmd (defhook :cmd before after run-bash-cmd)})
 
 (defn run-tool-call [{:keys [id]
                       {:keys [name arguments]} :function}]
