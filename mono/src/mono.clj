@@ -28,10 +28,7 @@
                                      :properties {:cmd {:type "string"}}
                                      :required ["cmd"]}}}])
 
-(defmacro defhook [key-kw before-fn after-fn target-fn]
-  `#(-> (update % ~key-kw ~before-fn)
-        (~target-fn)
-        (~after-fn)))
+(defmacro defhook [key-kw before-fn after-fn origin-fn] `#(~after-fn (~origin-fn (update % ~key-kw ~before-fn))))
 
 (defn before [cmd]
   (println "<<<" cmd)
