@@ -30,11 +30,6 @@
 
 (defmacro defhook [key-kw before-fn after-fn target-fn]
   `(fn [arg-map#]
-     (let [updated-map# (update arg-map# ~key-kw ~before-fn)]
-       (~after-fn (~target-fn updated-map#)))))
-
-(defmacro defhook [key-kw before-fn after-fn target-fn]
-  `(fn [arg-map#]
      (-> arg-map#
          (update ~key-kw ~before-fn)
          (~target-fn)
