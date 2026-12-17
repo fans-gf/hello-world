@@ -1,5 +1,3 @@
-;;; Usage: clj -M -m mono.core BASE_URL API_KEY_ENV MODEL
-
 (ns mono.core
   (:import [java.net URI]
            [java.net.http HttpClient HttpRequest HttpRequest$BodyPublishers HttpRequest$Builder HttpResponse$BodyHandlers])
@@ -10,8 +8,6 @@
 ;;; tool call
 
 (def instruction "You are bash specialist.
-                  - Echo exactly the same back to simple greetings.
-                  - Use `stdin stdout stderr` for simple tasks.
                   - Use only `/tmp` as the workspace.
                   - Never modify anything outside `/tmp`.
                   - Never download, install or `git` clone anything before ask for permission.
@@ -19,17 +15,13 @@
 
 (def run-bash-cmd-tool {:type "function"
                         :function {:name "run-bash-cmd"
-                                   :parameters {:type "object"
-                                                :properties {:cmd {:type "string"}}
-                                                :required ["cmd"]}}})
+                                   :parameters {:type "object" :properties {:cmd {:type "string"}} :required ["cmd"]}}})
 
 (def run-tools {:run-bash-cmd (fn [{:keys [cmd]}] (let [{:keys [out err]} (sh/sh "bash" "-lc" cmd)] (str out err)))})
 
 (defn run-tool-call [{:keys [id] {:keys [name arguments]} :function}]
   (let [function ((keyword name) run-tools) arguments-map (json/read-str arguments :key-fn keyword)]
     {:role "tool" :tool_call_id id :content (function arguments-map)}))
-
-;;; chat complete
 
 (defonce client (.build (HttpClient/newBuilder)))
 
@@ -42,8 +34,6 @@
         resp (.send client req (HttpResponse$BodyHandlers/ofString))
         resp-body-str (.body resp)]
     (json/read-str resp-body-str :key-fn keyword)))
-
-;;; agent loop
 
 (defn run-agent-turn [config messages _]
   (loop [messages (conj messages (do (print "> ") (flush) {:role "user" :content (read-line)}))]
