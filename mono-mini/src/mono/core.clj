@@ -5,8 +5,6 @@
             [clojure.java.shell :as sh]
             [clojure.string :as str]))
 
-;;; tool call
-
 (def instruction "You are bash specialist.
                   - Use only `/tmp` as the workspace.
                   - Never modify anything outside `/tmp`.
