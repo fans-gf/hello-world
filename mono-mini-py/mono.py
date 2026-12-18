@@ -92,7 +92,7 @@ def run_agent_turn(config, messages):
         messages.extend(map(run_tool_call, tool_calls))
 
 
-def main():
+if __name__ == "__main__":
     config = {
         "url": sys.argv[1],
         "req_headers_extra": {
@@ -104,7 +104,3 @@ def main():
     messages = []
     while True:
         messages = run_agent_turn(config, messages)
-
-
-if __name__ == "__main__":
-    main()
