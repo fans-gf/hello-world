@@ -1,9 +1,7 @@
 (ns mono.core
   (:import [java.net URI]
            [java.net.http HttpClient HttpRequest HttpRequest$BodyPublishers HttpRequest$Builder HttpResponse$BodyHandlers])
-  (:require [clojure.data.json :as json]
-            [clojure.java.shell :as sh]
-            [clojure.string :as str]))
+  (:require [clojure.data.json :as json] [clojure.java.shell :as sh] [clojure.string :as str]))
 
 (def run-bash-cmd-tool {:type "function"
                         :function {:name "run-bash-cmd"
