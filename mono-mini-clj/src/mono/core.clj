@@ -33,10 +33,7 @@
 
 ;;; agent loop ;;;
 
-(defn user-input []
-  (print "> ")
-  (flush)
-  {:role "user" :content (read-line)})
+(defn user-input [] (print "> ") (flush) {:role "user" :content (read-line)})
 
 (defn run-agent-turn [config messages _]
   (loop [messages (conj messages (user-input))]
