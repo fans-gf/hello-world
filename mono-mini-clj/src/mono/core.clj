@@ -33,8 +33,13 @@
 
 ;;; agent loop
 
+(defn input []
+  (print "> ")
+  (flush)
+  {:role "user" :content (read-line)})
+
 (defn run-agent-turn [config messages _]
-  (loop [messages (conj messages (do (print "> ") (flush) {:role "user" :content (read-line)}))]
+  (loop [messages (conj messages (input))]
     (let [{[{:keys [message]}] :choices} (run-chat-complete config messages)
           messages (conj messages message)
           {:keys [content tool_calls]} message]
