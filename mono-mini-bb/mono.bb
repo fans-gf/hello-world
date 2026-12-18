@@ -20,10 +20,10 @@
 
 ;;; chat complete ;;;
 
-(defn run-chat-complete [[url headers model] messages]
+(defn run-chat-complete [[url req-headers-extra model] messages]
   (let [req-body {:model model :tools [run-bash-cmd-tool] :messages messages}
         req-body-str (json/generate-string req-body)
-        resp (http/post url {:headers headers :body req-body-str})
+        resp (http/post url {:headers req-headers-extra :body req-body-str})
         resp-body-str (:body resp)]
     (json/parse-string resp-body-str true)))
 
