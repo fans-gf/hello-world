@@ -5,12 +5,6 @@
             [clojure.java.shell :as sh]
             [clojure.string :as str]))
 
-(def instruction "You are bash specialist.
-                  - Use only `/tmp` as the workspace.
-                  - Never modify anything outside `/tmp`.
-                  - Never download, install or `git` clone anything before ask for permission.
-                  - Never `sudo` or `rm` anyway.")
-
 (def run-bash-cmd-tool {:type "function"
                         :function {:name "run-bash-cmd"
                                    :parameters {:type "object" :properties {:cmd {:type "string"}} :required ["cmd"]}}})
@@ -45,6 +39,5 @@
 (defn -main [base-url api-key-env model]
   (let [config [(str "https://" base-url "/v1/chat/completions")
                 {"Authorization" (str "Bearer " (System/getenv api-key-env)) "Content-Type" "application/json"}
-                model]
-        messages [{:role "system" :content (str/replace instruction #" +" " ")}]]
-    (reduce (partial run-agent-turn config) messages (repeat \_))))
+                model]]
+    (reduce (partial run-agent-turn config) [] (repeat \_))))
