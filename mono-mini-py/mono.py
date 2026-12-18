@@ -89,7 +89,7 @@ def run_agent_turn(config, messages):
         if not tool_calls:
             print("<", message["content"])
             return messages
-            messages.extend(map(run_tool_call, tool_calls))
+        messages.extend(map(run_tool_call, tool_calls))
 
 
 def main():
