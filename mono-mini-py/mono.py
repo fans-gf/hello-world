@@ -39,8 +39,8 @@ run_tools = {
 
 
 def run_tool_call(tool_call):
-    arguments = json.loads(tool_call["function"]["arguments"])
     function = run_tools[tool_call["function"]["name"]]
+    arguments = json.loads(tool_call["function"]["arguments"])
     return {
         "role": "tool",
         "tool_call_id": tool_call["id"],
