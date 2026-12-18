@@ -125,7 +125,8 @@ var scanner = bufio.NewScanner(os.Stdin)
 func input() Message {
 	fmt.Print("> ")
 	scanner.Scan()
-	return Message{Role: "user",
+	return Message{
+		Role:    "user",
 		Content: scanner.Text(),
 	}
 }
