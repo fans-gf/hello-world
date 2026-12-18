@@ -14,8 +14,8 @@
 (def run-tools {:run-bash-cmd (fn [{:keys [cmd]}] (let [{:keys [out err]} (sh/sh "bash" "-lc" cmd)] (str out err)))})
 
 (defn run-tool-call [{:keys [id] {:keys [name arguments]} :function}]
-  (let [function ((keyword name) run-tools) arguments-map (json/read-str arguments :key-fn keyword)]
-    {:role "tool" :tool_call_id id :content (function arguments-map)}))
+  (let [function ((keyword name) run-tools) arguments (json/read-str arguments :key-fn keyword)]
+    {:role "tool" :tool_call_id id :content (function arguments)}))
 
 ;;; chat complete ;;;
 
