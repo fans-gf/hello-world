@@ -1,4 +1,4 @@
-/*** Usage: go run mono.go Url API_KEY MODEL ***/
+/*** Usage: go run mono.go URL API_KEY MODEL ***/
 
 package main
 
