@@ -1,11 +1,11 @@
-;;; Usage: clj -M -m mono.core URL API_KEY MODEL
+;;; Usage: clj -M -m mono.core URL API_KEY MODEL ;;;
 
 (ns mono.core
   (:import [java.net URI]
            [java.net.http HttpClient HttpRequest HttpRequest$BodyPublishers HttpRequest$Builder HttpResponse$BodyHandlers])
   (:require [clojure.data.json :as json] [clojure.java.shell :as sh] [clojure.string :as str]))
 
-;;; tool call
+;;; tool call ;;;
 
 (def run-bash-cmd-tool {:type "function"
                         :function {:name "run-bash-cmd"
@@ -17,7 +17,7 @@
   (let [function ((keyword name) run-tools) arguments-map (json/read-str arguments :key-fn keyword)]
     {:role "tool" :tool_call_id id :content (function arguments-map)}))
 
-;;; chat complete
+;;; chat complete ;;;
 
 (defonce client (.build (HttpClient/newBuilder)))
 
@@ -31,7 +31,7 @@
         resp-body-str (.body resp)]
     (json/read-str resp-body-str :key-fn keyword)))
 
-;;; agent loop
+;;; agent loop ;;;
 
 (defn input []
   (print "> ")
