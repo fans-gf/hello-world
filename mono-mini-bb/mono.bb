@@ -10,7 +10,9 @@
                         :function {:name "run-bash-cmd"
                                    :parameters {:type "object" :properties {:cmd {:type "string"}} :required ["cmd"]}}})
 
-(def run-tools {:run-bash-cmd (fn [{:keys [cmd]}] (let [{:keys [out err]} (p/sh ["bash" "-lc" cmd] {:continue true})] (str out err)))})
+(def run-tools {:run-bash-cmd (fn [{:keys [cmd]}]
+                                (let [{:keys [out err]} (p/sh ["bash" "-lc" cmd] {:continue true})]
+                                  (str out err)))})
 
 (defn run-tool-call [{:keys [id] {:keys [name arguments]} :function}]
   (let [function ((keyword name) run-tools) arguments (json/parse-string arguments true)]
