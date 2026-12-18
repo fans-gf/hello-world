@@ -1,4 +1,4 @@
-# Usage: python3 mono.py URL API_KEY MODEL
+### Usage: python3 mono.py URL API_KEY MODEL ###
 
 import json
 import subprocess
