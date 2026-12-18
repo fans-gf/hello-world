@@ -64,9 +64,9 @@ type Message struct {
 }
 
 func runToolCall(toolCall ToolCall) Message {
+	function := runTools[toolCall.Function.Name]
 	var argumentsMap map[string]any
 	json.Unmarshal([]byte(toolCall.Function.Arguments), &argumentsMap)
-	function := runTools[toolCall.Function.Name]
 	return Message{
 		Role:       "tool",
 		ToolCallId: toolCall.Id,
