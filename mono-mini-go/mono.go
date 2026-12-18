@@ -122,7 +122,7 @@ func runChatComplete(config Config, messages []Message) RespBody {
 
 var scanner = bufio.NewScanner(os.Stdin)
 
-func input() Message {
+func userInput() Message {
 	fmt.Print("> ")
 	scanner.Scan()
 	return Message{
@@ -132,7 +132,7 @@ func input() Message {
 }
 
 func runAgentTurn(config Config, messages []Message) []Message {
-	messages = append(messages, input())
+	messages = append(messages, userInput())
 	for {
 		resp := runChatComplete(config, messages)
 		message := resp.Choices[0].Message
