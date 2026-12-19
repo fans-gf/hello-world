@@ -92,15 +92,19 @@ def run_agent_turn(config, messages):
         messages.extend(map(run_tool_call, tool_calls))
 
 
-if __name__ == "__main__":
+def main(url, api_key, model):
     config = {
-        "url": sys.argv[1],
+        "url": url,
         "req_headers_extra": {
-            "Authorization": f"Bearer {sys.argv[2]}",
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         },
-        "model": sys.argv[3],
+        "model": model,
     }
     messages = []
     while True:
         messages = run_agent_turn(config, messages)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:4])
