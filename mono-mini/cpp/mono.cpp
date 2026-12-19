@@ -1,6 +1,6 @@
 /*** # headers-only: cpp-httplib nlohmann-json cpp-subproess
-     $ g++ -std=c++20 -O2 -DCPPHTTPLIB_OPENSSL_SUPPORT mono.cpp -lssl -lcrypto -lpthread -o mono
-     # Usage: mono URL API_KEY MODEL ***/
+     $ g++ -std=c++20 -O2 -DCPPHTTPLIB_OPENSSL_SUPPORT mono.cpp -lssl -lcrypto
+   -lpthread -o mono # Usage: mono URL API_KEY MODEL ***/
 
 #include "httplib.h"
 #include "json.hpp"
@@ -11,6 +11,8 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <regex>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -97,13 +99,10 @@ void run_agent_turn(Config &config, std::vector<json> &messages) {
 }
 
 std::pair<std::string, std::string> split_url(const std::string &url) {
-    auto scheme_end = url.find("://");
-    auto path_start =
-        url.find('/', scheme_end == std::string::npos ? 0 : scheme_end + 3);
-    if (path_start == std::string::npos) {
-        return {url, "/"};
-    }
-    return {url.substr(0, path_start), url.substr(path_start)};
+    static const std::regex re(R"(^(https?://[^/]+)(/.*)?$)");
+    std::smatch match;
+    std::regex_match(url, match, re);
+    return {match[1].str(), match[2].str()};
 }
 
 int main(int argc, char *argv[]) {
