@@ -7,6 +7,11 @@
 #include "subprocess.hpp"
 #include <functional>
 #include <iostream>
+#include <map>
+#include <regex>
+#include <string>
+#include <utility>
+#include <vector>
 
 /*** tool call ***/
 
