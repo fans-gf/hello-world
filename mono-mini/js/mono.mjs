@@ -53,8 +53,7 @@ async function runChatComplete(config, messages) {
     headers: config.reqHeadersExtra,
     body: reqBodyStr,
   });
-  const respBodyStr = await resp.text();
-  return JSON.parse(respBodyStr);
+  return resp.json();
 }
 
 /*** agent loop ***/
