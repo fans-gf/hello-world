@@ -55,7 +55,7 @@ json run_tool_call(const json &tool_call) {
 struct Config {
     httplib::Client client;
     std::string path;
-    httplib::Headers headers;
+    httplib::Headers req_headers_extra;
     std::string model;
 };
 
@@ -64,8 +64,8 @@ json run_chat_complete(Config &config, const std::vector<json> &messages) {
                      {"tools", json::array({run_bash_cmd_tool})},
                      {"messages", messages}};
     auto req_body_str = req_body.dump();
-    auto resp = config.client.Post(config.path, config.headers, req_body_str,
-                                   "application/json");
+    auto resp = config.client.Post(config.path, config.req_headers_extra,
+                                   req_body_str, "application/json");
     return json::parse(resp->body);
 }
 
