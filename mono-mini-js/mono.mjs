@@ -83,15 +83,19 @@ async function runAgentTurn(config, messages) {
   }
 }
 
-const config = {
-  url: process.argv[2],
-  reqHeadersExtra: {
-    Authorization: `Bearer ${process.argv[3]}`,
-    "Content-Type": "application/json",
-  },
-  model: process.argv[4],
-};
-let messages = [];
-while (true) {
-  messages = await runAgentTurn(config, messages);
+async function main(url, apiKey, model) {
+  const config = {
+    url: url,
+    reqHeadersExtra: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    model: model,
+  };
+  let messages = [];
+  while (true) {
+    messages = await runAgentTurn(config, messages);
+  }
 }
+
+await main(...process.argv.slice(2, 5));
