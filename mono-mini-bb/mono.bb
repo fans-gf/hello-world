@@ -1,6 +1,6 @@
 #!/usr/bin/env bb
 
-;;; Usage: ./mono.bb URL API_KEY MODEL ;;;
+;;; Usage: [bb] mono.bb URL API_KEY MODEL ;;;
 
 (require '[babashka.http-client :as http] '[babashka.process :as p] '[cheshire.core :as json])
 
@@ -40,6 +40,8 @@
         (do (println "<" content) messages)
         (recur (into messages (mapv run-tool-call tool_calls)))))))
 
-(let [[url api-key model] *command-line-args*
-      config [url {"Authorization" (str "Bearer " api-key) "Content-Type" "application/json"} model]]
-  (reduce (partial run-agent-turn config) [] (repeat \_)))
+(defn -main [url api-key model]
+  (let [config [url {"Authorization" (str "Bearer " api-key) "Content-Type" "application/json"} model]]
+    (reduce (partial run-agent-turn config) [] (repeat \_))))
+
+(apply -main *command-line-args*)
