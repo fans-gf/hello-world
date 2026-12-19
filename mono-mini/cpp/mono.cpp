@@ -29,8 +29,8 @@ const json run_bash_cmd_tool = {
 
 namespace sp = subprocess;
 
-std::string run_bash_cmd(const json &args) {
-    std::string cmd = args.value("cmd", "");
+std::string run_bash_cmd(const json &arguments) {
+    std::string cmd = arguments.value("cmd", "");
     auto out = sp::Popen({"bash", "-lc", cmd}, sp::output{sp::PIPE},
                          sp::error{sp::STDOUT})
                    .communicate()
