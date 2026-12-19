@@ -1,6 +1,7 @@
-/*** Usage: mono URL API_KEY MODEL ***/
+/*** # headers-only: cpp-httplib nlohmann-json cpp-subproess
+     $ g++ -std=c++20 -O2 -DCPPHTTPLIB_OPENSSL_SUPPORT mono.cpp -lssl -lcrypto -lpthread -o mono
+     # Usage: mono URL API_KEY MODEL ***/
 
-#define CPPHTTPLIB_OPENSSL_SUPPORT
 #include "httplib.h"
 #include "json.hpp"
 #include "subprocess.hpp"
