@@ -15,3 +15,5 @@ __pycache__/
 *.TODO
 *.TODO.*
 *.TODO/
+*.h
+*.hpp
