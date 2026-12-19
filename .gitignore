@@ -12,3 +12,6 @@ __pycache__/
 *.log.*
 *.log/
 *.log.*/
+*.TODO
+*.TODO.*
+*.TODO/
