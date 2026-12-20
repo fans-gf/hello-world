@@ -147,8 +147,8 @@ func runAgentTurn(config Config, messages []Message) []Message {
 	}
 }
 
-func main() {
-	config := Config{
+func buildConfig(url, apiKey, model string) Config {
+	return Config{
 		Url: os.Args[1],
 		ReqHeadersExtra: map[string]string{
 			"Authorization": "Bearer " + os.Args[2],
@@ -156,6 +156,10 @@ func main() {
 		},
 		Model: os.Args[3],
 	}
+}
+
+func main() {
+	config := buildConfig(os.Args[1], os.Args[2], os.Args[3])
 	var messages []Message
 	for {
 		messages = runAgentTurn(config, messages)

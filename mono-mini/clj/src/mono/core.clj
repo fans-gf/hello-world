@@ -44,6 +44,6 @@
         (do (println "<" content) messages)
         (recur (into messages (mapv run-tool-call tool_calls)))))))
 
-(defn -main [url api-key model]
-  (let [config [url {"Authorization" (str "Bearer " api-key) "Content-Type" "application/json"} model]]
-    (reduce (partial run-agent-turn config) [] (repeat \_))))
+(defn build-config [[url api-key model]] [url {"Authorization" (str "Bearer " api-key) "Content-Type" "application/json"} model])
+
+(def -main #(reduce (partial run-agent-turn (build-config %&)) [] (repeat \_)))

@@ -82,8 +82,8 @@ async function runAgentTurn(config, messages) {
   }
 }
 
-async function main(url, apiKey, model) {
-  const config = {
+function buildConfig(url, apiKey, model) {
+  return {
     url: url,
     reqHeadersExtra: {
       Authorization: `Bearer ${apiKey}`,
@@ -91,10 +91,14 @@ async function main(url, apiKey, model) {
     },
     model: model,
   };
+}
+
+async function main(args) {
+  const config = buildConfig(...args);
   let messages = [];
   while (true) {
     messages = await runAgentTurn(config, messages);
   }
 }
 
-await main(...process.argv.slice(2, 5));
+await main(process.argv.slice(2, 5));

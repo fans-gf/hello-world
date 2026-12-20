@@ -1,8 +1,8 @@
 /*** # headers-only: cpp-httplib nlohmann-json cpp-subprocess
-     $ g++ -std=c++20 -O2 -DCPPHTTPLIB_OPENSSL_SUPPORT \
-           mono.cpp -lssl -lcrypto -lpthread -o mono
+     $ g++ -std=c++20 -O2 mono.cpp -lssl -lcrypto -lpthread -o mono
      # Usage: mono URL API_KEY MODEL ***/
 
+#define CPPHTTPLIB_OPENSSL_SUPPORT
 #include "httplib.h"
 #include "json.hpp"
 #include "subprocess.hpp"
@@ -102,12 +102,17 @@ std::pair<std::string, std::string> split_url(const std::string &url) {
     return {match[1].str(), match[2].str()};
 }
 
-int main(int argc, char *argv[]) {
-    auto [base_url, path] = split_url(argv[1]);
-    Config config{httplib::Client(base_url),
+Config build_config(const std::string &url, const std::string &api_key,
+                    const std::string &model) {
+    auto [base_url, path] = split_url(url);
+    return Config{httplib::Client(base_url),
                   path,
-                  {{"Authorization", std::string("Bearer ") + argv[2]}},
-                  argv[3]};
+                  {{"Authorization", std::string("Bearer ") + api_key}},
+                  model};
+}
+
+int main(int argc, char *argv[]) {
+    auto config = build_config(argv[1], argv[2], argv[3]);
     config.client.set_keep_alive(true);
     std::vector<json> messages;
     while (true) {
