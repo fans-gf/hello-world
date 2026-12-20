@@ -88,7 +88,7 @@ def run_agent_turn(config, messages):
         tool_calls = message.get("tool_calls")
         if not tool_calls:
             print("<", message["content"])
-            return messages
+            return
         messages.extend(map(run_tool_call, tool_calls))
 
 
@@ -107,7 +107,7 @@ def main(args):
     config = build_config(*args)
     messages = []
     while True:
-        messages = run_agent_turn(config, messages)
+        run_agent_turn(config, messages)
 
 
 if __name__ == "__main__":

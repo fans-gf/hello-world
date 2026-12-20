@@ -76,7 +76,7 @@ async function runAgentTurn(config, messages) {
     const toolCalls = message.tool_calls;
     if (!toolCalls || toolCalls.length === 0) {
       console.log("<", message.content);
-      return messages;
+      return;
     }
     messages.push(...toolCalls.map(runToolCall));
   }
@@ -97,7 +97,7 @@ async function main(args) {
   const config = buildConfig(...args);
   let messages = [];
   while (true) {
-    messages = await runAgentTurn(config, messages);
+    await runAgentTurn(config, messages);
   }
 }
 

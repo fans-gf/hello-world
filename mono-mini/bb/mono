@@ -1,6 +1,6 @@
 #!/usr/bin/env bb
 
-;;; Usage: [bb] mono.bb URL API_KEY MODEL ;;;
+;;; Usage: mono URL API_KEY MODEL ;;;
 
 (require '[babashka.http-client :as http] '[babashka.process :as p] '[cheshire.core :as json])
 
